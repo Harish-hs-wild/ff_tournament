@@ -1,0 +1,24 @@
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parents[1]
+
+FRONTEND_DIR = BASE_DIR.parent / "frontend"
+
+load_dotenv(BASE_DIR / ".env")
+
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_PORT = int(os.getenv("DB_PORT", "5432"))
+DB_NAME = os.environ["DB_NAME"]
+DB_USER = os.environ["DB_USER"]
+DB_PASSWORD = os.environ["DB_PASSWORD"]
+
+SESSION_SECRET = os.environ["SESSION_SECRET"]
+
+COOKIE_SECURE = (
+    os.getenv("COOKIE_SECURE", "false").lower() == "true"
+)
+
+if len(SESSION_SECRET) < 32:
+    raise ValueError("SESSION_SECRET must be at least 32 characters")

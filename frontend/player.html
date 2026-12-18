@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+
+    <meta charset="utf-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <title>Player Dashboard | ArenaAI</title>
+
+    <link rel="stylesheet" href="/assets/style.css">
+
+</head>
+
+<body>
+
+    <header class="public-header">
+
+        <a class="brand" href="/player.html">
+
+            <span class="logo">A</span>
+
+            Arena<span class="accent">AI</span>
+
+        </a>
+
+        <form action="/auth/logout" method="POST">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token }}">
+
+            <button class="btn secondary"
+                    type="submit">
+
+                Logout
+
+            </button>
+
+        </form>
+
+    </header>
+
+    <main class="public-main">
+
+        <h1>Player Dashboard</h1>
+
+        <h2>Welcome, {{ user.full_name }}</h2>
+
+        <p>Email: {{ user.email }}</p>
+
+        <p>Role: {{ user.role }}</p>
+
+        <div class="public-features">
+
+            <article>
+
+                <h2>Available Tournaments</h2>
+
+                <p>Discover upcoming tournaments.</p>
+
+            </article>
+
+            <article>
+
+                <h2>My Squad</h2>
+
+                <p>Manage your squad members.</p>
+
+            </article>
+
+            <article>
+
+                <h2>My Bookings</h2>
+
+                <p>View your reserved slots.</p>
+
+            </article>
+
+        </div>
+
+    </main>
+
+</body>
+
+</html>

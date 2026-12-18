@@ -1,0 +1,5 @@
+.env
+freefire/
+.venv/
+__pycache__/
+*.pyc

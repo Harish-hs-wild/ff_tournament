@@ -1,2 +1,193 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Sign in | ArenaAI</title><link rel="stylesheet" href="assets/style.css"><script type="module" src="assets/app.js"></script></head><body data-page="login" data-role="public" class="public"><header class="public-header"><a class="brand" href="index.html"><span class="logo">A</span>Arena<span class="accent">AI</span></a><a class="text-link" href="index.html">Home</a></header><main class="public-main auth"><h1>Sign in</h1><p>Access your ArenaAI workspace.</p><div id="page-error" class="alert" role="alert" hidden></div><form id="login-form" ><label>Email address<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><div class="form-actions"><button class="btn primary" type=submit>Sign in</button><span class="form-status" role="status"></span></div></form><p>New player? <a class="text-link" href="register.html">Create an account</a></p></main><div id="toast" role="status" hidden></div></body></html>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <title>Sign In | ArenaAI</title>
+
+    <link rel="stylesheet" href="/assets/style.css">
+
+    <style>
+
+        .auth-card {
+            width: 100%;
+            max-width: 440px;
+            margin: 60px auto;
+            padding: 32px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-sizing: border-box;
+        }
+
+        .auth-card h1 {
+            margin: 0 0 10px;
+        }
+
+        .auth-description {
+            color: #64748b;
+            font-size: 14px;
+            margin-bottom: 24px;
+        }
+
+        .auth-card label {
+            display: block;
+            margin-top: 18px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .auth-card input:not([type="hidden"]) {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin-top: 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        .auth-card input:focus {
+            outline: 2px solid #94a3b8;
+        }
+
+        .auth-card button {
+            width: 100%;
+            margin-top: 24px;
+        }
+
+        .auth-footer {
+            text-align: center;
+            margin-top: 24px;
+            font-size: 14px;
+        }
+
+        .auth-error {
+            background: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            padding: 12px;
+            border-radius: 6px;
+            margin-top: 16px;
+            font-size: 14px;
+        }
+
+        .security-note {
+            border-top: 1px solid #e2e8f0;
+            margin-top: 24px;
+            padding-top: 18px;
+            font-size: 12px;
+            color: #64748b;
+            text-align: center;
+        }
+
+    </style>
+
+</head>
+
+<body data-page="login"
+      data-role="public"
+      class="public">
+
+    <header class="public-header">
+
+        <a class="brand" href="/">
+            <span class="logo">A</span>
+            Arena<span class="accent">AI</span>
+        </a>
+
+        <a class="text-link" href="/">
+            Home
+        </a>
+
+    </header>
+
+    <main class="public-main">
+
+        <section class="auth-card">
+
+            <h1>Welcome back</h1>
+
+            <p class="auth-description">
+                Sign in to your ArenaAI account.
+            </p>
+
+            {% if error %}
+
+                <div class="auth-error" role="alert">
+                    {{ error }}
+                </div>
+
+            {% endif %}
+
+            <form action="/auth/login" method="POST">
+
+                <!-- CSRF protection -->
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token }}">
+
+                <!-- Email -->
+
+                <label for="email">
+                    Email address
+                </label>
+
+                <input type="email"
+                       id="email"
+                       name="email"
+                       placeholder="Enter your email"
+                       autocomplete="email"
+                       maxlength="254"
+                       required>
+
+                <!-- Password -->
+
+                <label for="password">
+                    Password
+                </label>
+
+                <input type="password"
+                       id="password"
+                       name="password"
+                       placeholder="Enter your password"
+                       autocomplete="current-password"
+                       maxlength="128"
+                       required>
+
+                <!-- Submit -->
+
+                <button class="btn primary"
+                        type="submit">
+                    Sign In
+                </button>
+
+            </form>
+
+            <p class="auth-footer">
+
+                Don't have an account?
+
+                <a href="/register">
+                    Create Account
+                </a>
+
+            </p>
+
+            <div class="security-note">
+                Secure access for administrators and players.
+            </div>
+
+        </section>
+
+    </main>
+
+</body>
+
+</html>

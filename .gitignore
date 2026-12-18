@@ -1,5 +1,25 @@
+# Environment secrets
 .env
+.env.*
+!.env.example
+
+# Virtual environments
 freefire/
 .venv/
+venv/
+
+# Python cache
 __pycache__/
 *.pyc
+
+# Database backups
+*.dump
+*.backup
+
+# Private keys
+*.pem
+*.key
+
+# IDE
+.vscode/
+.idea/

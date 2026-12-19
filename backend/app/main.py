@@ -23,7 +23,7 @@ from app.config import (
     COOKIE_SECURE
 )
 
-from app.routers import auth
+from app.routers import auth, tournament
 
 from app.utils.security import (
     limiter,
@@ -79,6 +79,11 @@ app.mount(
 # Authentication routes
 
 app.include_router(auth.router)
+
+
+# Tournament routes
+
+app.include_router(tournament.router)
 
 
 # Public homepage

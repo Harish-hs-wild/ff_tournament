@@ -432,3 +432,91 @@ def logout(
         url="/login",
         status_code=303
     )
+
+# ==========================================
+# CURRENT SESSION FOR FRONTEND JAVASCRIPT
+# ==========================================
+
+@router.get("/api/v1/auth/me")
+def frontend_current_user(
+
+    request: Request,
+
+    user=Depends(get_current_user)
+
+):
+
+    if not user or not user.is_active:
+
+        raise HTTPException(
+            status_code=401,
+            detail="Please login again."
+        )
+
+    return JSONResponse(
+
+        content={
+
+            "id": user.user_id,
+
+            "user_id": user.user_id,
+
+            "name": user.full_name,
+
+            "full_name": user.full_name,
+
+            "email": user.email,
+
+            "role": user.role,
+
+            "csrf_token": get_csrf_token(request)
+        },
+
+        headers={
+            "Cache-Control": "no-store"
+        }
+    )
+
+
+# ==========================================
+# JAVASCRIPT LOGOUT
+# ==========================================
+
+@router.post("/api/v1/auth/logout")
+def frontend_logout(
+
+    request: Request,
+
+    user=Depends(get_current_user)
+
+):
+
+    if not user:
+
+        raise HTTPException(
+            status_code=401,
+            detail="Not authenticated."
+        )
+
+    csrf_token = request.headers.get(
+        "X-CSRF-Token"
+    )
+
+    if not csrf_token:
+
+        raise HTTPException(
+            status_code=403,
+            detail="Missing CSRF token."
+        )
+
+    verify_csrf(
+        request,
+        csrf_token
+    )
+
+    request.session.clear()
+
+    return {
+        "success": True,
+        "message": "Logged out successfully."
+    }

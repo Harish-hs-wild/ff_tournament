@@ -1,2 +1,1673 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>My team | ArenaAI</title><link rel="stylesheet" href="assets/style.css"><script type="module" src="assets/app.js"></script></head><body data-role="player" data-page="myteam"><a class="skip" href="#main">Skip to content</a><div id="overlay" hidden></div><aside id="sidebar" aria-label="Workspace navigation"><div class="brand-row"><a class="brand" href="player-home.html"><span class="logo">A</span><span>Arena<span class="accent">AI</span></span></a><button class="icon-btn side-close" id="close-sidebar" aria-label="Close sidebar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="workspace">Player workspace</div><nav><a href="player-home.html" ><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Overview</span></a><a href="player-available.html" ><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v15H3zM7 3v6M17 3v6M3 11h18"/></svg><span>Browse tournaments</span></a><a href="player-bookings.html" ><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v14"/></svg><span>My bookings</span></a><a href="player-myteam.html" aria-current=page><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2M17 4a4 4 0 0 1 0 8M21 21v-2a5 5 0 0 0-3-5M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg><span>My team</span></a><a href="player-credentials.html" ><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v11H4zM8 10V6a4 4 0 0 1 8 0v4"/></svg><span>Room credentials</span></a><a href="player-rankings.html" ><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v3a4 4 0 0 0 4 4M17 5h4v3a4 4 0 0 1-4 4M12 15v6M8 21h8"/></svg><span>Leaderboard</span></a><a href="player-raise.html" ><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v14H9l-6 4zM12 8v4M12 15h.01"/></svg><span>Disputes</span></a><a href="player-profile.html" ><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0"/></svg><span>Profile</span></a></nav><div class="sidebar-bottom"><button id="logout" class="logout"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3H4v18h6M10 12h11M17 8l4 4-4 4"/></svg> Sign out</button></div></aside><div class="shell"><header class="topbar"><div class="top-left"><button id="toggle-sidebar" class="icon-btn" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span class="crumb">Player / My team</span></div><div class="top-right"><span id="session-name" class="account">Player</span><span class="avatar">P</span></div></header><main id="main"><div class="page-head"><div><h1>My team</h1><p>Maintain your four-player squad and recipient email addresses.</p></div><div class="head-actions"></div></div><div id="page-error" class="alert" role="alert" hidden></div><div id="page-content"><section class="panel"><div class="panel-head"><div><h2>Squad details</h2></div></div><form id="team-form" ><div class="fields"><label>Squad name<input name="name" type="text" required maxlength="80"></label><label>Captain name<input name="captain_name" type="text" required></label><label>Captain email<input name="captain_email" type="email" required></label></div><h2 class="subheading">Squad roster</h2><div class="roster-row"><div class="fields"><label>Player 1 name<input name="player_1_name" type="text" required></label><label>Free Fire UID<input name="player_1_uid" type="text" required></label><label>Email<input name="player_1_email" type="email" required></label></div></div><div class="roster-row"><div class="fields"><label>Player 2 name<input name="player_2_name" type="text" required></label><label>Free Fire UID<input name="player_2_uid" type="text" required></label><label>Email<input name="player_2_email" type="email" required></label></div></div><div class="roster-row"><div class="fields"><label>Player 3 name<input name="player_3_name" type="text" required></label><label>Free Fire UID<input name="player_3_uid" type="text" required></label><label>Email<input name="player_3_email" type="email" required></label></div></div><div class="roster-row"><div class="fields"><label>Player 4 name<input name="player_4_name" type="text" required></label><label>Free Fire UID<input name="player_4_uid" type="text" required></label><label>Email<input name="player_4_email" type="email" required></label></div></div><div class="form-actions"><button class="btn primary" type=submit>Save squad</button><span class="form-status" role="status"></span></div></form></section></div></main><footer>© ArenaAI · Free Fire squad operations <span>All match times in IST (AM/PM)</span></footer></div><div id="toast" role="status" hidden></div></body></html>
+<html lang="en">
+
+<head>
+
+    <meta charset="utf-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1"
+    >
+
+    <meta
+        name="color-scheme"
+        content="light"
+    >
+
+    <title>My team | ArenaAI</title>
+
+    <link
+        rel="stylesheet"
+        href="/assets/style.css"
+    >
+
+    <style>
+
+        #fields {
+            border: none;
+            padding: 0;
+            margin: 0;
+            min-width: 0;
+        }
+
+        #squad {
+            min-width: 180px;
+            margin: 0;
+        }
+
+        input[readonly] {
+            background: #f5f6f8;
+            color: #687587;
+            cursor: default;
+        }
+
+        .dashboard-signout {
+            margin: 0;
+        }
+
+        .dashboard-signout .logout {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        .form-status {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        .head-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 600px) {
+
+            .head-actions {
+                width: 100%;
+            }
+
+            #squad {
+                width: 100%;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body data-role="player" data-page="myteam">
+
+    <a class="skip" href="#main">
+        Skip to content
+    </a>
+
+    <div id="overlay" hidden></div>
+
+
+    <!-- ========================================= -->
+    <!-- SIDEBAR -->
+    <!-- ========================================= -->
+
+    <aside
+        id="sidebar"
+        aria-label="Workspace navigation"
+    >
+
+        <div class="brand-row">
+
+            <a class="brand" href="/player-home.html">
+
+                <span class="logo">A</span>
+
+                <span>
+                    Arena<span class="accent">AI</span>
+                </span>
+
+            </a>
+
+            <button
+                class="icon-btn side-close"
+                id="close-sidebar"
+                type="button"
+                aria-label="Close sidebar"
+            >
+
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+
+                    <path d="M6 6l12 12M18 6 6 18"/>
+
+                </svg>
+
+            </button>
+
+        </div>
+
+
+        <div class="workspace">
+
+            Player workspace
+
+        </div>
+
+
+        <nav>
+
+            <!-- Overview -->
+
+            <a href="/player-home.html">
+
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+
+                    <path
+                        d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"
+                    />
+
+                </svg>
+
+                <span>Overview</span>
+
+            </a>
+
+
+            <!-- Browse tournaments -->
+
+            <a href="/player-available.html">
+
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+
+                    <path
+                        d="M3 6h18v15H3zM7 3v6M17 3v6M3 11h18"
+                    />
+
+                </svg>
+
+                <span>Browse tournaments</span>
+
+            </a>
+
+
+            <!-- My bookings -->
+
+            <a href="/player-bookings.html">
+
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+
+                    <path
+                        d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v14"
+                    />
+
+                </svg>
+
+                <span>My bookings</span>
+
+            </a>
+
+
+            <!-- My team -->
+
+            <a
+                href="/player-myteam.html"
+                aria-current="page"
+            >
+
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+
+                    <path
+                        d="M16 21v-2a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v2M17 4a4 4 0 0 1 0 8M21 21v-2a5 5 0 0 0-3-5M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0"
+                    />
+
+                </svg>
+
+                <span>My team</span>
+
+            </a>
+
+
+            <!-- Room credentials -->
+
+            <a href="/player-credentials.html">
+
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+
+                    <path
+                        d="M4 10h16v11H4zM8 10V6a4 4 0 0 1 8 0v4"
+                    />
+
+                </svg>
+
+                <span>Room credentials</span>
+
+            </a>
+
+
+            <!-- Leaderboard -->
+
+            <a href="/player-rankings.html">
+
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+
+                    <path
+                        d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v3a4 4 0 0 0 4 4M17 5h4v3a4 4 0 0 1-4 4M12 15v6M8 21h8"
+                    />
+
+                </svg>
+
+                <span>Leaderboard</span>
+
+            </a>
+
+
+            <!-- Disputes -->
+
+            <a href="/player-raise.html">
+
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+
+                    <path
+                        d="M3 4h18v14H9l-6 4zM12 8v4M12 15h.01"
+                    />
+
+                </svg>
+
+                <span>Disputes</span>
+
+            </a>
+
+
+            <!-- Profile -->
+
+            <a href="/player-profile.html">
+
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+
+                    <path
+                        d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M5 19l3-3M16 8l3-3M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0"
+                    />
+
+                </svg>
+
+                <span>Profile</span>
+
+            </a>
+
+        </nav>
+
+
+        <!-- ========================================= -->
+        <!-- LOGOUT -->
+        <!-- ========================================= -->
+
+        <div class="sidebar-bottom">
+
+            <form
+                class="dashboard-signout"
+                action="/auth/logout"
+                method="POST"
+            >
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    id="csrf"
+                    value="{{ csrf_token }}"
+                >
+
+                <button
+                    type="submit"
+                    class="logout"
+                >
+
+                    <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.7"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+
+                        <path
+                            d="M10 3H4v18h6M10 12h11M17 8l4 4-4 4"
+                        />
+
+                    </svg>
+
+                    Sign out
+
+                </button>
+
+            </form>
+
+        </div>
+
+    </aside>
+
+
+    <!-- ========================================= -->
+    <!-- MAIN SHELL -->
+    <!-- ========================================= -->
+
+    <div class="shell">
+
+
+        <!-- TOPBAR -->
+
+        <header class="topbar">
+
+            <div class="top-left">
+
+                <button
+                    id="toggle-sidebar"
+                    class="icon-btn"
+                    type="button"
+                    aria-label="Toggle sidebar"
+                    aria-controls="sidebar"
+                    aria-expanded="true"
+                >
+
+                    <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.7"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+
+                        <path d="M4 6h16M4 12h16M4 18h16"/>
+
+                    </svg>
+
+                </button>
+
+                <span class="crumb">
+
+                    Player / My team
+
+                </span>
+
+            </div>
+
+
+            <div class="top-right">
+
+                <span
+                    id="session-name"
+                    class="account"
+                >
+
+                    {{ user.full_name }}
+
+                </span>
+
+                <span class="avatar">
+
+                    {{ user.full_name[:1] | upper }}
+
+                </span>
+
+            </div>
+
+        </header>
+
+
+        <!-- ========================================= -->
+        <!-- MAIN CONTENT -->
+        <!-- ========================================= -->
+
+        <main id="main">
+
+
+            <div class="page-head">
+
+                <div>
+
+                    <h1>My team</h1>
+
+                    <p>
+
+                        Maintain your four-player squad and
+                        recipient email addresses.
+
+                    </p>
+
+                </div>
+
+
+                <div class="head-actions">
+
+                    <select
+                        id="squad"
+                        aria-label="Select squad"
+                        disabled
+                    >
+
+                        <option value="">
+                            + New squad
+                        </option>
+
+                    </select>
+
+                </div>
+
+            </div>
+
+
+            <!-- ERROR MESSAGE -->
+
+            <div
+                id="page-error"
+                class="alert"
+                role="alert"
+                hidden
+            ></div>
+
+
+            <div id="page-content">
+
+                <section class="panel">
+
+                    <div class="panel-head">
+
+                        <div>
+
+                            <h2>Squad details</h2>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- ================================= -->
+                    <!-- TEAM FORM -->
+                    <!-- ================================= -->
+
+                    <form
+                        id="team-form"
+                        method="POST"
+                        action="/api/v1/me/squads"
+                    >
+
+                        <fieldset id="fields" disabled>
+
+                            <div class="fields">
+
+
+                                <!-- SQUAD NAME -->
+
+                                <label>
+
+                                    Squad name
+
+                                    <input
+                                        name="name"
+                                        type="text"
+                                        required
+                                        maxlength="80"
+                                        placeholder="Enter squad name"
+                                    >
+
+                                </label>
+
+
+                                <!-- CAPTAIN NAME -->
+
+                                <label>
+
+                                    Captain name
+
+                                    <input
+                                        name="captain_name"
+                                        type="text"
+                                        value="{{ user.full_name }}"
+                                        readonly
+                                    >
+
+                                </label>
+
+
+                                <!-- CAPTAIN EMAIL -->
+
+                                <label>
+
+                                    Captain email
+
+                                    <input
+                                        name="captain_email"
+                                        type="email"
+                                        value="{{ user.email }}"
+                                        readonly
+                                    >
+
+                                </label>
+
+                            </div>
+
+
+                            <h2 class="subheading">
+
+                                Squad roster
+
+                            </h2>
+
+
+                            <!-- ============================= -->
+                            <!-- PLAYER 1 - CAPTAIN -->
+                            <!-- ============================= -->
+
+                            <div class="roster-row">
+
+                                <div class="fields">
+
+                                    <label>
+
+                                        Player 1 name (Captain)
+
+                                        <input
+                                            name="player_1_name"
+                                            type="text"
+                                            required
+                                            maxlength="100"
+                                            placeholder="In-game name"
+                                        >
+
+                                    </label>
+
+
+                                    <label>
+
+                                        Free Fire UID
+
+                                        <input
+                                            name="player_1_uid"
+                                            type="text"
+                                            inputmode="numeric"
+                                            pattern="[0-9]+"
+                                            maxlength="30"
+                                            required
+                                            placeholder="Enter UID"
+                                        >
+
+                                    </label>
+
+
+                                    <label>
+
+                                        Email
+
+                                        <input
+                                            name="player_1_email"
+                                            type="email"
+                                            value="{{ user.email }}"
+                                            readonly
+                                        >
+
+                                    </label>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- ============================= -->
+                            <!-- PLAYER 2 -->
+                            <!-- ============================= -->
+
+                            <div class="roster-row">
+
+                                <div class="fields">
+
+                                    <label>
+
+                                        Player 2 name
+
+                                        <input
+                                            name="player_2_name"
+                                            type="text"
+                                            required
+                                            maxlength="100"
+                                            placeholder="In-game name"
+                                        >
+
+                                    </label>
+
+
+                                    <label>
+
+                                        Free Fire UID
+
+                                        <input
+                                            name="player_2_uid"
+                                            type="text"
+                                            inputmode="numeric"
+                                            pattern="[0-9]+"
+                                            maxlength="30"
+                                            required
+                                            placeholder="Enter UID"
+                                        >
+
+                                    </label>
+
+
+                                    <label>
+
+                                        Email
+
+                                        <input
+                                            name="player_2_email"
+                                            type="email"
+                                            maxlength="255"
+                                            required
+                                            placeholder="Player email"
+                                        >
+
+                                    </label>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- ============================= -->
+                            <!-- PLAYER 3 -->
+                            <!-- ============================= -->
+
+                            <div class="roster-row">
+
+                                <div class="fields">
+
+                                    <label>
+
+                                        Player 3 name
+
+                                        <input
+                                            name="player_3_name"
+                                            type="text"
+                                            required
+                                            maxlength="100"
+                                            placeholder="In-game name"
+                                        >
+
+                                    </label>
+
+
+                                    <label>
+
+                                        Free Fire UID
+
+                                        <input
+                                            name="player_3_uid"
+                                            type="text"
+                                            inputmode="numeric"
+                                            pattern="[0-9]+"
+                                            maxlength="30"
+                                            required
+                                            placeholder="Enter UID"
+                                        >
+
+                                    </label>
+
+
+                                    <label>
+
+                                        Email
+
+                                        <input
+                                            name="player_3_email"
+                                            type="email"
+                                            maxlength="255"
+                                            required
+                                            placeholder="Player email"
+                                        >
+
+                                    </label>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- ============================= -->
+                            <!-- PLAYER 4 -->
+                            <!-- ============================= -->
+
+                            <div class="roster-row">
+
+                                <div class="fields">
+
+                                    <label>
+
+                                        Player 4 name
+
+                                        <input
+                                            name="player_4_name"
+                                            type="text"
+                                            required
+                                            maxlength="100"
+                                            placeholder="In-game name"
+                                        >
+
+                                    </label>
+
+
+                                    <label>
+
+                                        Free Fire UID
+
+                                        <input
+                                            name="player_4_uid"
+                                            type="text"
+                                            inputmode="numeric"
+                                            pattern="[0-9]+"
+                                            maxlength="30"
+                                            required
+                                            placeholder="Enter UID"
+                                        >
+
+                                    </label>
+
+
+                                    <label>
+
+                                        Email
+
+                                        <input
+                                            name="player_4_email"
+                                            type="email"
+                                            maxlength="255"
+                                            required
+                                            placeholder="Player email"
+                                        >
+
+                                    </label>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- SAVE BUTTON -->
+
+                            <div class="form-actions">
+
+                                <button
+                                    class="btn primary"
+                                    id="save"
+                                    type="submit"
+                                    disabled
+                                >
+
+                                    Save squad
+
+                                </button>
+
+
+                                <span
+                                    class="form-status"
+                                    id="message"
+                                    role="status"
+                                    aria-live="polite"
+                                >
+
+                                    Loading squad details...
+
+                                </span>
+
+                            </div>
+
+                        </fieldset>
+
+                    </form>
+
+                    <noscript>
+
+                        Please enable JavaScript to manage your squad.
+
+                    </noscript>
+
+                </section>
+
+            </div>
+
+        </main>
+
+
+        <!-- FOOTER -->
+
+        <footer>
+
+            © ArenaAI · Free Fire squad operations
+
+            <span>
+                All match times in IST (AM/PM)
+            </span>
+
+        </footer>
+
+    </div>
+
+
+    <div id="toast" role="status" hidden></div>
+
+
+    <!-- ========================================= -->
+    <!-- JAVASCRIPT -->
+    <!-- ========================================= -->
+
+    <script>
+
+        // ==========================================
+        // DOM ELEMENTS
+        // ==========================================
+
+        const $ = selector =>
+            document.querySelector(selector);
+
+        const form = $("#team-form");
+
+        const picker = $("#squad");
+
+        const fields = $("#fields");
+
+        const save = $("#save");
+
+        const msg = $("#message");
+
+        const error = $("#page-error");
+
+        const input = key =>
+            form.elements.namedItem(key);
+
+
+        // FastAPI endpoint
+
+        const endpoint = "/api/v1/me/squads";
+
+
+        // Global variables
+
+        let squads = [];
+
+        let ready = false;
+
+        let busy = false;
+
+
+        // ==========================================
+        // REMOVE OLD FORM QUERY PARAMETERS
+        // ==========================================
+
+        if (window.location.search) {
+
+            window.history.replaceState(
+
+                null,
+
+                "",
+
+                window.location.pathname
+
+            );
+
+        }
+
+
+        // ==========================================
+        // SIDEBAR
+        // ==========================================
+
+        const sidebar = $("#sidebar");
+
+        const toggleSidebar = $("#toggle-sidebar");
+
+        const closeSidebar = $("#close-sidebar");
+
+        const overlay = $("#overlay");
+
+        const mobile = window.matchMedia(
+            "(max-width: 760px)"
+        );
+
+
+        function setSidebar(open) {
+
+            document.body.classList.toggle(
+
+                "nav-open",
+
+                mobile.matches && open
+
+            );
+
+
+            document.body.classList.toggle(
+
+                "sidebar-hidden",
+
+                !mobile.matches && !open
+
+            );
+
+
+            overlay.hidden = !(mobile.matches && open);
+
+            sidebar.inert = !open;
+
+
+            toggleSidebar.setAttribute(
+
+                "aria-expanded",
+
+                String(open)
+
+            );
+
+        }
+
+
+        toggleSidebar.addEventListener(
+
+            "click",
+
+            () => {
+
+                const isOpen = toggleSidebar.getAttribute(
+                    "aria-expanded"
+                ) === "true";
+
+                setSidebar(!isOpen);
+
+            }
+
+        );
+
+
+        closeSidebar.addEventListener(
+
+            "click",
+
+            () => setSidebar(false)
+
+        );
+
+
+        overlay.addEventListener(
+
+            "click",
+
+            () => setSidebar(false)
+
+        );
+
+
+        document.addEventListener(
+
+            "keydown",
+
+            event => {
+
+                if (
+
+                    event.key === "Escape" &&
+
+                    mobile.matches
+
+                ) {
+
+                    setSidebar(false);
+
+                }
+
+            }
+
+        );
+
+
+        mobile.addEventListener(
+
+            "change",
+
+            () => setSidebar(!mobile.matches)
+
+        );
+
+
+        setSidebar(!mobile.matches);
+
+
+        // ==========================================
+        // ENABLE OR DISABLE FORM
+        // ==========================================
+
+        function lock(value) {
+
+            picker.disabled = value;
+
+            fields.disabled = value;
+
+            save.disabled = value;
+
+        }
+
+
+        // ==========================================
+        // ERROR HANDLING
+        // ==========================================
+
+        function showError(text) {
+
+            error.textContent = text;
+
+            error.hidden = !text;
+
+            msg.textContent = "";
+
+        }
+
+
+        // ==========================================
+        // API REQUEST
+        // ==========================================
+
+        async function request(payload = null) {
+
+            const options = {
+
+                method: payload ? "PUT" : "GET",
+
+                credentials: "same-origin",
+
+                cache: "no-store",
+
+                headers: {
+
+                    "Accept": "application/json"
+
+                }
+
+            };
+
+
+            // Attach JSON body and CSRF token
+
+            if (payload) {
+
+                options.headers["Content-Type"] =
+                    "application/json";
+
+
+                options.headers["X-CSRF-Token"] =
+                    $("#csrf").value;
+
+
+                options.body = JSON.stringify(payload);
+
+            }
+
+
+            const response = await fetch(
+
+                endpoint,
+
+                options
+
+            );
+
+
+            // Session expired
+
+            if (response.status === 401) {
+
+                location.replace("/login");
+
+                throw new Error(
+                    "Please sign in again."
+                );
+
+            }
+
+
+            const data = await response.json()
+                .catch(() => null);
+
+
+            // Handle backend errors
+
+            if (!response.ok) {
+
+                const detail = data?.detail;
+
+
+                // Pydantic validation errors
+
+                if (Array.isArray(detail)) {
+
+                    throw new Error(
+
+                        detail.map(item =>
+
+                            item.loc.slice(1).join(".") +
+
+                            " " +
+
+                            item.msg
+
+                        ).join(" · ")
+
+                    );
+
+                }
+
+
+                throw new Error(
+
+                    typeof detail === "string"
+
+                        ? detail
+
+                        : `Request failed (${response.status})`
+
+                );
+
+            }
+
+
+            if (!data) {
+
+                throw new Error(
+
+                    "Unexpected server response. Reload before retrying."
+
+                );
+
+            }
+
+
+            return data;
+
+        }
+
+
+        // ==========================================
+        // DISPLAY SELECTED SQUAD
+        // ==========================================
+
+        function display() {
+
+            showError("");
+
+
+            const selectedTeam = squads.find(
+
+                squad =>
+
+                    String(squad.id) === picker.value
+
+            );
+
+
+            // Reset existing form values
+
+            form.reset();
+
+
+            // Set squad name
+
+            input("name").value =
+
+                selectedTeam?.name || "";
+
+
+            // Populate four players
+
+            for (let i = 1; i <= 4; i++) {
+
+                const player =
+
+                    selectedTeam?.players[i - 1];
+
+
+                input(`player_${i}_name`).value =
+
+                    player?.name || "";
+
+
+                input(`player_${i}_uid`).value =
+
+                    player?.uid || "";
+
+
+                input(`player_${i}_email`).value =
+
+                    i === 1
+
+                        ? input("captain_email").value
+
+                        : player?.email || "";
+
+            }
+
+
+            // Update button
+
+            save.textContent = selectedTeam
+
+                ? "Update squad"
+
+                : "Save squad";
+
+        }
+
+
+        // ==========================================
+        // SQUAD DROPDOWN
+        // ==========================================
+
+        function choose(id = null) {
+
+            picker.replaceChildren(
+
+                new Option("+ New squad", "")
+
+            );
+
+
+            for (const squad of squads) {
+
+                picker.add(
+
+                    new Option(
+
+                        squad.name,
+
+                        String(squad.id)
+
+                    )
+
+                );
+
+            }
+
+
+            picker.value = id == null
+
+                ? ""
+
+                : String(id);
+
+
+            display();
+
+        }
+
+
+        // Change selected squad
+
+        picker.addEventListener(
+
+            "change",
+
+            display
+
+        );
+
+
+        // ==========================================
+        // SAVE OR UPDATE SQUAD
+        // ==========================================
+
+        form.addEventListener(
+
+            "submit",
+
+            async event => {
+
+                // Prevent normal HTML form submission
+
+                event.preventDefault();
+
+
+                if (
+
+                    !ready ||
+
+                    busy ||
+
+                    !form.reportValidity()
+
+                ) {
+
+                    return;
+
+                }
+
+
+                showError("");
+
+
+                // Collect squad name
+
+                const name = input("name")
+                    .value.trim();
+
+
+                // Collect four players
+
+                const players = Array.from(
+
+                    { length: 4 },
+
+                    (_, index) => {
+
+                        const number = index + 1;
+
+                        const prefix =
+
+                            `player_${number}_`;
+
+
+                        return {
+
+                            name: input(
+
+                                prefix + "name"
+
+                            ).value.trim(),
+
+
+                            uid: input(
+
+                                prefix + "uid"
+
+                            ).value.trim(),
+
+
+                            email: input(
+
+                                prefix + "email"
+
+                            ).value.trim()
+
+                        };
+
+                    }
+
+                );
+
+
+                // ==================================
+                // VALIDATE NAMES
+                // ==================================
+
+                if (
+
+                    !name ||
+
+                    players.some(player => !player.name)
+
+                ) {
+
+                    showError(
+
+                        "Enter the squad name and all player names."
+
+                    );
+
+                    return;
+
+                }
+
+
+                // ==================================
+                // VALIDATE UNIQUE UIDS
+                // ==================================
+
+                const uniqueUIDs = new Set(
+
+                    players.map(player => player.uid)
+
+                );
+
+
+                if (uniqueUIDs.size !== 4) {
+
+                    showError(
+
+                        "Each player must have a different Free Fire UID."
+
+                    );
+
+                    return;
+
+                }
+
+
+                // ==================================
+                // GET EXISTING SQUAD ID
+                // ==================================
+
+                const id = picker.value
+
+                    ? Number(picker.value)
+
+                    : null;
+
+
+                // Prevent duplicate submission
+
+                busy = true;
+
+                lock(true);
+
+
+                msg.textContent = "Saving squad...";
+
+
+                try {
+
+                    // ==============================
+                    // PUT /api/v1/me/squads
+                    // ==============================
+
+                    const saved = await request({
+
+                        id: id,
+
+                        name: name,
+
+                        players: players
+
+                    });
+
+
+                    // Validate response
+
+                    if (
+
+                        !saved.id ||
+
+                        saved.players?.length !== 4
+
+                    ) {
+
+                        throw new Error(
+
+                            "Check your squads before retrying."
+
+                        );
+
+                    }
+
+
+                    // Update existing squad list
+
+                    squads = squads.filter(
+
+                        squad => squad.id !== saved.id
+
+                    );
+
+
+                    squads.push(saved);
+
+
+                    // Select saved squad
+
+                    choose(saved.id);
+
+
+                    // Show success
+
+                    msg.textContent = id
+
+                        ? "Squad updated successfully."
+
+                        : "Squad created successfully.";
+
+
+                } catch (exception) {
+
+                    showError(
+
+                        exception.message ||
+
+                        "Unable to save squad."
+
+                    );
+
+                } finally {
+
+                    busy = false;
+
+                    lock(false);
+
+                }
+
+            }
+
+        );
+
+
+        // ==========================================
+        // LOAD EXISTING SQUADS
+        // ==========================================
+
+        async function initializePage() {
+
+            lock(true);
+
+
+            try {
+
+                // GET /api/v1/me/squads
+
+                squads = await request();
+
+
+                if (!Array.isArray(squads)) {
+
+                    throw new Error(
+
+                        "Invalid squad response from server."
+
+                    );
+
+                }
+
+
+                // Select first existing squad
+
+                choose(squads[0]?.id);
+
+
+                ready = true;
+
+                lock(false);
+
+
+            } catch (exception) {
+
+                showError(
+
+                    exception.message ||
+
+                    "Unable to load squad details."
+
+                );
+
+            }
+
+        }
+
+
+        // ==========================================
+        // START PAGE
+        // ==========================================
+
+        initializePage();
+
+    </script>
+
+</body>
+
+</html>

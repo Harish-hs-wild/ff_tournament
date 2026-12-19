@@ -10,8 +10,12 @@ from fastapi import (
 from pydantic import BaseModel, PositiveInt
 
 from sqlalchemy import text
-
 from sqlalchemy.orm import Session
+
+from sqlalchemy.exc import (
+    IntegrityError,
+    SQLAlchemyError
+)
 
 from app.database import get_db
 
@@ -19,7 +23,16 @@ from app.services.auth_service import (
     get_current_user
 )
 
+from app.services.assignment_service import (
+    assign_team_to_first_round
+)
+
 from app.utils.security import verify_csrf
+
+import logging
+
+
+logger = logging.getLogger(__name__)
 
 
 # ======================================================
@@ -27,11 +40,8 @@ from app.utils.security import verify_csrf
 # ======================================================
 
 router = APIRouter(
-
     prefix="/api/v1/player/scrims",
-
     tags=["Player Scrims"]
-
 )
 
 
@@ -40,43 +50,29 @@ router = APIRouter(
 # ======================================================
 
 def require_player(
-
     user=Depends(get_current_user)
-
 ):
 
     if not user:
 
         raise HTTPException(
-
             status_code=401,
-
             detail="Please login first."
-
         )
-
 
     if user.role != "player":
 
         raise HTTPException(
-
             status_code=403,
-
             detail="Only players can book scrims."
-
         )
-
 
     if not user.is_active:
 
         raise HTTPException(
-
             status_code=403,
-
             detail="Your account is inactive."
-
         )
-
 
     return user.user_id
 
@@ -152,9 +148,7 @@ def get_available_scrims(
         """),
 
         {
-
             "player_id": player_id
-
         }
 
     ).mappings().all()
@@ -196,13 +190,13 @@ def get_available_scrims(
 
                 ON s.tournament_id = t.tournament_id
 
-
             LEFT JOIN arenaai.bookings b
 
                 ON b.slot_id = s.slot_id
 
-                AND b.booking_status = 'confirmed'
+                AND b.tournament_id = t.tournament_id
 
+                AND b.booking_status = 'confirmed'
 
             LEFT JOIN arenaai.teams mine
 
@@ -210,9 +204,7 @@ def get_available_scrims(
 
                 AND mine.captain_id = :player_id
 
-
             WHERE {OPEN_SCRIM}
-
 
             ORDER BY
 
@@ -225,9 +217,7 @@ def get_available_scrims(
         """),
 
         {
-
             "player_id": player_id
-
         }
 
     ).mappings()
@@ -301,9 +291,7 @@ def get_available_scrims(
     return {
 
         "teams": [
-
             dict(team) for team in teams
-
         ],
 
         "events": list(events.values())
@@ -328,11 +316,8 @@ def book_scrim_slot(
     request: Request,
 
     csrf_token: str = Header(
-
         ...,
-
         alias="X-CSRF-Token"
-
     ),
 
     player_id: int = Depends(require_player),
@@ -341,14 +326,13 @@ def book_scrim_slot(
 
 ):
 
-    # Verify CSRF token
+    # ==================================================
+    # VERIFY CSRF TOKEN
+    # ==================================================
 
     verify_csrf(
-
         request,
-
         csrf_token
-
     )
 
 
@@ -366,6 +350,39 @@ def book_scrim_slot(
 
 
     try:
+
+        # ==============================================
+        # VALIDATE AND LOCK TOURNAMENT
+        # ==============================================
+
+        tournament_id = db.scalar(
+
+            text(f"""
+
+                SELECT t.tournament_id
+
+                FROM arenaai.tournaments t
+
+                WHERE t.tournament_id = :event_id
+
+                AND {OPEN_SCRIM}
+
+                FOR UPDATE
+
+            """),
+
+            parameters
+
+        )
+
+
+        if tournament_id is None:
+
+            raise HTTPException(
+                status_code=409,
+                detail="Tournament unavailable or registration closed."
+            )
+
 
         # ==============================================
         # VERIFY SQUAD OWNERSHIP
@@ -395,11 +412,41 @@ def book_scrim_slot(
         if team is None:
 
             raise HTTPException(
-
                 status_code=403,
-
                 detail="You must be the squad captain."
+            )
 
+
+        # ==============================================
+        # CHECK EXISTING TEAM BOOKING
+        # ==============================================
+
+        existing_booking = db.scalar(
+
+            text("""
+
+                SELECT booking_id
+
+                FROM arenaai.bookings
+
+                WHERE tournament_id = :event_id
+
+                AND team_id = :team_id
+
+                AND booking_status = 'confirmed'
+
+            """),
+
+            parameters
+
+        )
+
+
+        if existing_booking is not None:
+
+            raise HTTPException(
+                status_code=409,
+                detail="Your squad has already booked a slot."
             )
 
 
@@ -447,7 +494,7 @@ def book_scrim_slot(
 
                 AND {OPEN_SCRIM}
 
-                FOR SHARE OF t, s
+                FOR SHARE OF s
 
                 ON CONFLICT DO NOTHING
 
@@ -471,28 +518,44 @@ def book_scrim_slot(
                 status_code=409,
 
                 detail=(
-
                     "Slot unavailable, registration closed "
-
                     "or your squad has already booked a slot."
-
                 )
 
             )
 
 
         # ==============================================
-        # SAVE BOOKING
+        # AUTOMATIC GROUP AND MATCH ASSIGNMENT
+        # ==============================================
+
+        assignment = assign_team_to_first_round(
+
+            db=db,
+
+            booking_id=booking_id
+
+        )
+
+
+        # ==============================================
+        # SAVE BOOKING AND ASSIGNMENTS TOGETHER
         # ==============================================
 
         db.commit()
 
 
+        # ==============================================
+        # RETURN SUCCESS RESPONSE
+        # ==============================================
+
         return {
 
             "success": True,
 
-            "message": "Slot booked successfully.",
+            "message": (
+                "Slot booked and matches assigned successfully."
+            ),
 
             "id": booking_id,
 
@@ -500,13 +563,100 @@ def book_scrim_slot(
 
             "team_id": data.team_id,
 
-            "slot": data.slot
+            "slot": data.slot,
+
+            "assignment": {
+
+                "round_id": assignment["round_id"],
+
+                "group_id": assignment["group_id"],
+
+                "group_name": assignment["group_name"],
+
+                "lobby_slot": assignment["lobby_slot"],
+
+                "total_matches": assignment["total_matches"]
+
+            }
 
         }
 
 
-    except Exception:
+    # ==================================================
+    # HANDLE VALIDATION AND ASSIGNMENT ERRORS
+    # ==================================================
+
+    except HTTPException:
 
         db.rollback()
 
         raise
+
+
+    # ==================================================
+    # HANDLE DATABASE CONSTRAINT ERRORS
+    # ==================================================
+
+    except IntegrityError as exc:
+
+        db.rollback()
+
+        logger.error(
+            "Booking integrity error: %s",
+            type(exc).__name__
+        )
+
+        raise HTTPException(
+
+            status_code=409,
+
+            detail=(
+                "Slot already booked or "
+                "team already assigned."
+            )
+
+        ) from exc
+
+
+    # ==================================================
+    # HANDLE DATABASE ERRORS
+    # ==================================================
+
+    except SQLAlchemyError as exc:
+
+        db.rollback()
+
+        logger.error(
+            "Scrim booking database error: %s",
+            type(exc).__name__
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to complete booking. Please try again."
+
+        ) from exc
+
+
+    # ==================================================
+    # HANDLE UNEXPECTED ERRORS
+    # ==================================================
+
+    except Exception as exc:
+
+        db.rollback()
+
+        logger.error(
+            "Unexpected booking error: %s",
+            type(exc).__name__
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="An unexpected error occurred."
+
+        ) from exc

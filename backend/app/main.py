@@ -26,7 +26,9 @@ from app.config import (
 from app.routers import (
     auth,
     tournament,
-    player_scrims
+    player_scrims,
+    player_team,
+    admin_dashboard
 )
 
 from app.utils.security import (
@@ -85,15 +87,24 @@ app.mount(
 app.include_router(auth.router)
 
 
-# Tournament routes
+# Admin dashboard
+
+app.include_router(admin_dashboard.router)
+
+
+# Tournament management
 
 app.include_router(tournament.router)
 
 
-# Player scrim booking routes
+# Player scrims
 
 app.include_router(player_scrims.router)
 
+
+# Player team management
+
+app.include_router(player_team.router)
 
 # Public homepage
 

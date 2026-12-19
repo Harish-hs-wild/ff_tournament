@@ -1,13 +1,394 @@
 // ======================================================
+// COMMON HELPER FUNCTIONS
+// ======================================================
+
+const $ = selector => document.querySelector(selector);
+
+
+// ======================================================
+// ESCAPE HTML
+// ======================================================
+
+const entities = {
+
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+
+};
+
+function esc(value) {
+
+    return String(value ?? "—").replace(
+
+        /[&<>"']/g,
+
+        character => entities[character]
+
+    );
+
+}
+
+
+// ======================================================
+// FORMAT DATE AND TIME IN IST
+// ======================================================
+
+const clock = new Intl.DateTimeFormat("en-IN", {
+
+    timeZone: "Asia/Kolkata",
+
+    dateStyle: "medium",
+
+    timeStyle: "short",
+
+    hour12: true
+
+});
+
+
+function when(value) {
+
+    const date = new Date(value);
+
+    if (!value || !Number.isFinite(date.getTime())) {
+
+        return "—";
+
+    }
+
+    return clock.format(date);
+
+}
+
+
+// ======================================================
+// FORMAT NUMBERS
+// ======================================================
+
+const pad = number => {
+
+    return String(number).padStart(2, "0");
+
+};
+
+
+// ======================================================
+// DISPLAY ERROR MESSAGE
+// ======================================================
+
+function showError(message) {
+
+    const box = $("#page-error");
+
+    if (!box) {
+
+        window.alert(message);
+
+        return;
+
+    }
+
+    box.textContent = message;
+
+    box.hidden = false;
+
+}
+
+
+// ======================================================
+// FETCH JSON DATA FROM FASTAPI
+// ======================================================
+
+async function getJSON(url) {
+
+    const response = await fetch(url, {
+
+        method: "GET",
+
+        credentials: "same-origin",
+
+        cache: "no-store",
+
+        headers: {
+
+            "Accept": "application/json"
+
+        }
+
+    });
+
+
+    // Session expired
+
+    if (response.status === 401) {
+
+        window.location.replace("/login");
+
+        throw new Error("Please sign in again.");
+
+    }
+
+
+    const data = await response.json().catch(
+        () => null
+    );
+
+
+    if (!response.ok || !data) {
+
+        throw new Error(
+
+            data?.detail ||
+            `Request failed (${response.status}).`
+
+        );
+
+    }
+
+
+    return data;
+
+}
+
+
+// ======================================================
+// SIDEBAR NAVIGATION
+// ======================================================
+
+function setupSidebar() {
+
+    const sidebar = $("#sidebar");
+
+    const toggle = $("#toggle-sidebar");
+
+    const overlay = $("#overlay");
+
+    const closeButton = $("#close-sidebar");
+
+
+    if (!sidebar || !toggle) {
+
+        return;
+
+    }
+
+
+    const mobile = window.matchMedia(
+        "(max-width:760px)"
+    );
+
+
+    // Open or close sidebar
+
+    function setOpen(open) {
+
+        document.body.classList.toggle(
+
+            "nav-open",
+
+            mobile.matches && open
+
+        );
+
+
+        document.body.classList.toggle(
+
+            "sidebar-hidden",
+
+            !mobile.matches && !open
+
+        );
+
+
+        sidebar.inert = !open;
+
+
+        toggle.setAttribute(
+
+            "aria-expanded",
+
+            String(open)
+
+        );
+
+
+        if (overlay) {
+
+            overlay.hidden = !(
+                mobile.matches && open
+            );
+
+        }
+
+    }
+
+
+    // Toggle sidebar
+
+    toggle.onclick = () => {
+
+        setOpen(
+
+            toggle.getAttribute(
+                "aria-expanded"
+            ) !== "true"
+
+        );
+
+    };
+
+
+    // Close sidebar
+
+    closeButton?.addEventListener(
+
+        "click",
+
+        () => setOpen(false)
+
+    );
+
+
+    // Close sidebar on overlay click
+
+    overlay?.addEventListener(
+
+        "click",
+
+        () => setOpen(false)
+
+    );
+
+
+    // Handle screen resizing
+
+    mobile.addEventListener("change", () => {
+
+        setOpen(!mobile.matches);
+
+    });
+
+
+    // Close sidebar using Escape key
+
+    document.addEventListener("keydown", event => {
+
+        if (
+
+            mobile.matches &&
+
+            event.key === "Escape"
+
+        ) {
+
+            setOpen(false);
+
+        }
+
+    });
+
+
+    // Initialize sidebar
+
+    setOpen(!mobile.matches);
+
+}
+
+
+// ======================================================
+// LOGOUT
+// ======================================================
+
+async function logout(event) {
+
+    event.preventDefault();
+
+    const button = event.currentTarget;
+
+    button.disabled = true;
+
+
+    try {
+
+        // Get current CSRF token
+
+        const data = await getJSON("/auth/csrf");
+
+
+        if (!data.csrf_token) {
+
+            throw new Error(
+                "Refresh the page and try again."
+            );
+
+        }
+
+
+        // Send logout request
+
+        const response = await fetch(
+
+            "/auth/logout",
+
+            {
+
+                method: "POST",
+
+                credentials: "same-origin",
+
+                body: new URLSearchParams({
+
+                    csrf_token: data.csrf_token
+
+                })
+
+            }
+
+        );
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Sign out failed. Please try again."
+            );
+
+        }
+
+
+        window.location.replace("/login");
+
+
+    } catch (error) {
+
+        button.disabled = false;
+
+        showError(error.message);
+
+    }
+
+}
+
+
+// ======================================================
 // AVAILABLE FREE FIRE MAPS
 // ======================================================
 
 const maps = [
+
     "Bermuda",
+
     "Purgatory",
+
     "Kalahari",
+
     "Alpine",
+
     "Nexterra"
+
 ];
 
 
@@ -15,12 +396,14 @@ const maps = [
 // GENERATE DROPDOWN OPTIONS
 // ======================================================
 
-const opts = (values) => {
+const opts = values => {
 
     return values.map(value => `
 
         <option value="${esc(value)}">
+
             ${esc(value)}
+
         </option>
 
     `).join("");
@@ -29,7 +412,7 @@ const opts = (values) => {
 
 
 // ======================================================
-// GENERATE INDIVIDUAL MATCH MAP DROPDOWN
+// INDIVIDUAL MATCH MAP DROPDOWN
 // ======================================================
 
 function mapField(matchNumber) {
@@ -60,14 +443,22 @@ function mapField(matchNumber) {
 function roundEditor(remove = true) {
 
     const hours = Array.from(
+
         { length: 12 },
-        (_, i) => i + 1
+
+        (_, index) => index + 1
+
     );
 
+
     const minutes = Array.from(
+
         { length: 60 },
-        (_, i) => String(i).padStart(2, "0")
+
+        (_, index) => pad(index)
+
     );
+
 
     return `
 
@@ -80,17 +471,25 @@ function roundEditor(remove = true) {
                 </h3>
 
                 ${
+
                     remove
+
                     ? `
+
                         <button
                             type="button"
                             class="btn danger"
                             data-remove-round
                         >
+
                             Remove
+
                         </button>
+
                     `
+
                     : ""
+
                 }
 
             </div>
@@ -130,9 +529,9 @@ function roundEditor(remove = true) {
                 </label>
 
 
-                <!-- START TIME -->
+                <!-- MATCH START TIME -->
 
-                <label>
+                <div>
 
                     Start time (IST)
 
@@ -169,7 +568,7 @@ function roundEditor(remove = true) {
 
                     </span>
 
-                </label>
+                </div>
 
 
                 <!-- NUMBER OF MATCHES -->
@@ -210,7 +609,7 @@ function roundEditor(remove = true) {
             </div>
 
 
-            <!-- INDIVIDUAL MATCH MAP SELECTION -->
+            <!-- INDIVIDUAL MATCH MAPS -->
 
             <div class="fields match-maps">
 
@@ -232,18 +631,16 @@ function roundEditor(remove = true) {
 function syncMaps(editor) {
 
     if (!editor) {
+
         return;
+
     }
 
-
-    // Get the number of matches
 
     const input = editor.querySelector(
         '[name="count"]'
     );
 
-
-    // Get the map dropdown container
 
     const box = editor.querySelector(
         ".match-maps"
@@ -251,14 +648,16 @@ function syncMaps(editor) {
 
 
     if (!input || !box) {
+
         return;
+
     }
 
 
     const count = input.valueAsNumber;
 
 
-    // Validate match count
+    // Validate number of matches
 
     if (
 
@@ -269,15 +668,17 @@ function syncMaps(editor) {
         count > 100
 
     ) {
+
         return;
+
     }
 
 
-    // Generate additional dropdowns
+    // Generate additional map dropdowns
 
-    while (box.childElementCount < count) {
+    while (box.children.length < count) {
 
-        const matchNumber = box.childElementCount + 1;
+        const matchNumber = box.children.length + 1;
 
         box.insertAdjacentHTML(
 
@@ -290,98 +691,26 @@ function syncMaps(editor) {
     }
 
 
-    // Hide unused dropdowns
     // Preserve previously selected maps
 
     [...box.children].forEach((label, index) => {
 
-        const shouldHide = index >= count;
+        const hide = index >= count;
 
-        label.hidden = shouldHide;
+        label.hidden = hide;
 
-        label.style.display = shouldHide
-            ? "none"
-            : "";
+        label.style.display = hide ? "none" : "";
+
 
         const select = label.querySelector(
             "select"
         );
 
-        select.disabled = shouldHide;
+        select.disabled = hide;
 
     });
 
 }
-
-
-// ======================================================
-// DETECT NUMBER OF MATCHES CHANGES
-// ======================================================
-
-function onCount(event) {
-
-    if (
-
-        event.target.matches(
-            '.round-editor input[name="count"]'
-        )
-
-    ) {
-
-        const editor = event.target.closest(
-            ".round-editor"
-        );
-
-        syncMaps(editor);
-
-    }
-
-}
-
-
-// Update dropdowns while typing
-
-document.addEventListener(
-
-    "input",
-
-    onCount,
-
-    true
-
-);
-
-
-// Update dropdowns when changing values
-
-document.addEventListener(
-
-    "change",
-
-    onCount,
-
-    true
-
-);
-
-
-// ======================================================
-// RESET MAP DROPDOWNS AFTER FORM RESET
-// ======================================================
-
-document.addEventListener("reset", event => {
-
-    setTimeout(() => {
-
-        event.target.querySelectorAll(
-            ".round-editor"
-        ).forEach(syncMaps);
-
-        previewRounds();
-
-    }, 0);
-
-});
 
 
 // ======================================================
@@ -390,14 +719,11 @@ document.addEventListener("reset", event => {
 
 function readRound(el) {
 
-    // Support Create Tournament, Add Round
-    // and Add Match forms
+    const editor =
 
-    const editor = el.closest(
-        ".round-editor"
-    ) || el.querySelector(
-        ".round-editor"
-    );
+        el.closest(".round-editor") ||
+
+        el.querySelector(".round-editor");
 
 
     if (!editor) {
@@ -409,43 +735,37 @@ function readRound(el) {
     }
 
 
-    // Get input values
+    // Read input values
 
-    const get = (key) => {
+    const get = key => {
 
         return editor.querySelector(
+
             `[name="${key}"]`
+
         ).value;
 
     };
 
 
-    // Read round details
-
     const name = get("name").trim();
 
     const date = get("date");
 
-    const count = Number(
-        get("count")
-    );
+    const count = Number(get("count"));
 
-    const gap = Number(
-        get("gap")
-    );
+    const gap = Number(get("gap"));
 
-    const hour = Number(
-        get("hour")
-    );
+    const hour = Number(get("hour"));
 
     const minute = get("minute");
 
     const period = get("period");
 
 
-    // ==================================================
+    // ==============================================
     // VALIDATE ROUND NAME
-    // ==================================================
+    // ==============================================
 
     if (!name) {
 
@@ -456,9 +776,9 @@ function readRound(el) {
     }
 
 
-    // ==================================================
+    // ==============================================
     // VALIDATE MATCH DATE
-    // ==================================================
+    // ==============================================
 
     if (!date) {
 
@@ -469,9 +789,9 @@ function readRound(el) {
     }
 
 
-    // ==================================================
-    // VALIDATE MATCH COUNT
-    // ==================================================
+    // ==============================================
+    // VALIDATE NUMBER OF MATCHES
+    // ==============================================
 
     if (
 
@@ -490,9 +810,9 @@ function readRound(el) {
     }
 
 
-    // ==================================================
-    // VALIDATE INTERVAL
-    // ==================================================
+    // ==============================================
+    // VALIDATE MATCH INTERVAL
+    // ==============================================
 
     if (
 
@@ -511,25 +831,28 @@ function readRound(el) {
     }
 
 
-    // ==================================================
-    // CONVERT AM/PM TO 24-HOUR FORMAT
-    // ==================================================
+    // ==============================================
+    // CONVERT 12-HOUR TIME TO 24-HOUR TIME
+    // ==============================================
 
-    const convertedHour = (hour % 12) + (
+    const convertedHour = (
+
+        hour % 12
+
+    ) + (
 
         period === "PM" ? 12 : 0
 
     );
 
 
-    // ==================================================
-    // CALCULATE STARTING TIME IN IST
-    // ==================================================
+    // ==============================================
+    // CONVERT IST TO UTC
+    // ==============================================
 
     const start = Date.parse(
 
-        `${date}T${String(convertedHour)
-            .padStart(2, "0")}:${minute}:00+05:30`
+        `${date}T${pad(convertedHour)}:${minute}:00+05:30`
 
     );
 
@@ -543,97 +866,77 @@ function readRound(el) {
     }
 
 
-    // ==================================================
+    // ==============================================
     // SYNCHRONIZE MAP DROPDOWNS
-    // ==================================================
+    // ==============================================
 
     syncMaps(editor);
 
 
-    // ==================================================
-    // GET INDIVIDUAL MATCH MAPS
-    // ==================================================
+    const selectedMaps = [
 
-    const selectedMaps = editor.querySelectorAll(
+        ...editor.querySelectorAll(
+            ".match-maps select:enabled"
+        )
 
-        ".match-maps select:enabled"
-
-    );
+    ];
 
 
     if (selectedMaps.length !== count) {
 
         throw new Error(
-            "Map selection count does not match "
-            + "the number of matches."
+
+            "Map selection count does not match " +
+            "the number of matches."
+
         );
 
     }
 
 
-    // ==================================================
+    // ==============================================
     // GENERATE MATCHES
-    // ==================================================
+    // ==============================================
 
-    const matches = [];
+    const matches = selectedMaps.map(
 
+        (select, index) => {
 
-    for (let i = 0; i < count; i++) {
-
-        // Get individual map
-
-        const selectedMap = selectedMaps[i].value;
+            const selectedMap = select.value;
 
 
-        if (!selectedMap) {
+            if (!maps.includes(selectedMap)) {
 
-            throw new Error(
+                throw new Error(
 
-                `Select a map for Match ${i + 1}.`
+                    `Select a valid map for Match ${index + 1}.`
 
-            );
+                );
 
-        }
+            }
 
 
-        // Validate selected map
+            const matchTime = new Date(
 
-        if (!maps.includes(selectedMap)) {
-
-            throw new Error(
-
-                `Invalid map for Match ${i + 1}.`
+                start + index * gap * 60000
 
             );
 
+
+            return {
+
+                map: selectedMap,
+
+                starts_at: matchTime.toISOString()
+
+            };
+
         }
 
-
-        // Calculate match time
-
-        const matchTime = new Date(
-
-            start + (i * gap * 60000)
-
-        );
+    );
 
 
-        // Store match details
-
-        matches.push({
-
-            starts_at: matchTime.toISOString(),
-
-            map: selectedMap
-
-        });
-
-    }
-
-
-    // ==================================================
-    // RETURN ROUND DATA TO FASTAPI
-    // ==================================================
+    // Return round data
 
     return {
 
@@ -652,13 +955,13 @@ function readRound(el) {
 
 function previewRounds() {
 
-    const box = document.getElementById(
-        "schedule-preview"
-    );
+    const box = $("#schedule-preview");
 
 
     if (!box) {
+
         return;
+
     }
 
 
@@ -676,8 +979,6 @@ function previewRounds() {
             let round;
 
 
-            // Skip incomplete rounds
-
             try {
 
                 round = readRound(editor);
@@ -687,6 +988,37 @@ function previewRounds() {
                 return "";
 
             }
+
+
+            const rows = round.matches.map(
+
+                (match, index) => `
+
+                    <tr>
+
+                        <td>
+
+                            Match ${index + 1}
+
+                        </td>
+
+                        <td>
+
+                            ${esc(when(match.starts_at))}
+
+                        </td>
+
+                        <td>
+
+                            ${esc(match.map)}
+
+                        </td>
+
+                    </tr>
+
+                `
+
+            ).join("");
 
 
             return `
@@ -711,8 +1043,7 @@ function previewRounds() {
 
                             <p>
 
-                                ${round.matches.length}
-                                matches
+                                ${round.matches.length} matches
 
                             </p>
 
@@ -729,60 +1060,19 @@ function previewRounds() {
 
                                 <tr>
 
-                                    <th>
-                                        Match
-                                    </th>
+                                    <th>Match</th>
 
-                                    <th>
-                                        Start (IST)
-                                    </th>
+                                    <th>Start (IST)</th>
 
-                                    <th>
-                                        Map
-                                    </th>
+                                    <th>Map</th>
 
                                 </tr>
 
                             </thead>
 
-
                             <tbody>
 
-                                ${round.matches.map(
-
-                                    (match, index) => `
-
-                                        <tr>
-
-                                            <td>
-
-                                                Match ${index + 1}
-
-                                            </td>
-
-
-                                            <td>
-
-                                                ${esc(
-                                                    when(
-                                                        match.starts_at
-                                                    )
-                                                )}
-
-                                            </td>
-
-
-                                            <td>
-
-                                                ${esc(match.map)}
-
-                                            </td>
-
-                                        </tr>
-
-                                    `
-
-                                ).join("")}
+                                ${rows}
 
                             </tbody>
 
@@ -797,5 +1087,534 @@ function previewRounds() {
         }
 
     ).join("");
+
+}
+
+
+// ======================================================
+// DETECT ROUND INPUT CHANGES
+// ======================================================
+
+function onRoundChange(event) {
+
+    const editor = event.target.closest(
+        ".round-editor"
+    );
+
+
+    if (!editor) {
+
+        return;
+
+    }
+
+
+    if (event.target.name === "count") {
+
+        syncMaps(editor);
+
+    }
+
+
+    previewRounds();
+
+}
+
+
+document.addEventListener(
+
+    "input",
+
+    onRoundChange
+
+);
+
+
+document.addEventListener(
+
+    "change",
+
+    onRoundChange
+
+);
+
+
+// ======================================================
+// RESET MAP DROPDOWNS
+// ======================================================
+
+document.addEventListener("reset", event => {
+
+    setTimeout(() => {
+
+        event.target.querySelectorAll(
+
+            ".round-editor"
+
+        ).forEach(syncMaps);
+
+
+        previewRounds();
+
+    }, 0);
+
+});
+
+
+// ======================================================
+// COMMON TABLE RENDERING
+// ======================================================
+
+function renderRows(
+
+    id,
+
+    items,
+
+    emptyMessage,
+
+    render
+
+) {
+
+    const tbody = document.getElementById(id);
+
+
+    if (!tbody) {
+
+        return;
+
+    }
+
+
+    const columnCount = tbody
+
+        .closest("table")
+
+        .querySelectorAll("thead th")
+
+        .length;
+
+
+    if (!items.length) {
+
+        tbody.innerHTML = `
+
+            <tr>
+
+                <td
+                    colspan="${columnCount}"
+                    class="empty"
+                >
+
+                    ${esc(emptyMessage)}
+
+                </td>
+
+            </tr>
+
+        `;
+
+        return;
+
+    }
+
+
+    tbody.innerHTML = items.map(render).join("");
+
+}
+
+
+// ======================================================
+// PLAYER DASHBOARD - UPCOMING MATCHES
+// ======================================================
+
+function upcomingRows(data) {
+
+    renderRows(
+
+        "upcoming",
+
+        data,
+
+        "No upcoming matches found.",
+
+        match => {
+
+            const published =
+
+                match.room_status === "published";
+
+
+            // Room availability
+
+            const roomStatus = published
+
+                ? `
+
+                    <span class="badge published">
+
+                        Published
+
+                    </span>
+
+                `
+
+                : `
+
+                    <span class="badge pending">
+
+                        Pending
+
+                    </span>
+
+                `;
+
+
+            // Room action
+
+            const action = published
+
+                ? `
+
+                    <a
+                        class="btn secondary"
+                        href="player-credentials.html?match=${encodeURIComponent(match.id)}"
+                    >
+
+                        View credentials
+
+                    </a>
+
+                `
+
+                : `
+
+                    <span class="muted">
+
+                        Awaiting room
+
+                    </span>
+
+                `;
+
+
+            return `
+
+                <tr>
+
+                    <td>
+
+                        ${esc(match.tournament_name)}
+
+                    </td>
+
+                    <td>
+
+                        ${esc(match.round_name)}
+
+                    </td>
+
+                    <td>
+
+                        ${esc(match.group_name)}
+
+                    </td>
+
+                    <td>
+
+                        <strong>
+
+                            ${esc(match.lobby_slot)}
+
+                        </strong>
+
+                    </td>
+
+                    <td>
+
+                        Match ${esc(match.number)}
+
+                    </td>
+
+                    <td>
+
+                        ${esc(when(match.starts_at))}
+
+                    </td>
+
+                    <td>
+
+                        ${esc(match.map)}
+
+                    </td>
+
+                    <td>
+
+                        ${roomStatus}
+
+                    </td>
+
+                    <td>
+
+                        ${action}
+
+                    </td>
+
+                </tr>
+
+            `;
+
+        }
+
+    );
+
+}
+
+
+// ======================================================
+// PLAYER DASHBOARD - ACTIVE BOOKINGS
+// ======================================================
+
+function activeBookingRows(data) {
+
+    renderRows(
+
+        "my-active",
+
+        data,
+
+        "No active bookings found.",
+
+        booking => `
+
+            <tr>
+
+                <td>
+
+                    ${esc(booking.tournament_name)}
+
+                </td>
+
+                <td>
+
+                    <strong>
+
+                        Slot ${esc(booking.slot)}
+
+                    </strong>
+
+                </td>
+
+                <td>
+
+                    ${esc(booking.team_name)}
+
+                </td>
+
+                <td>
+
+                    <span class="badge confirmed">
+
+                        ${esc(booking.status)}
+
+                    </span>
+
+                </td>
+
+                <td>
+
+                    <a
+                        class="btn secondary"
+                        href="player-tournament.html?tournament=${encodeURIComponent(booking.tournament_id)}"
+                    >
+
+                        Schedule
+
+                    </a>
+
+                </td>
+
+            </tr>
+
+        `
+
+    );
+
+}
+
+
+// ======================================================
+// LOAD PLAYER DASHBOARD
+// ======================================================
+
+async function loadPlayerDashboard() {
+
+    try {
+
+        // Hide previous error
+
+        const errorBox = $("#page-error");
+
+        if (errorBox) {
+
+            errorBox.hidden = true;
+
+        }
+
+
+        // ==========================================
+        // FETCH DATA FROM FASTAPI
+        // ==========================================
+
+        const data = await getJSON(
+
+            "/api/v1/me/dashboard"
+
+        );
+
+
+        // ==========================================
+        // VALIDATE API RESPONSE
+        // ==========================================
+
+        if (
+
+            !data.metrics ||
+
+            !Array.isArray(data.upcoming_matches) ||
+
+            !Array.isArray(data.active_bookings)
+
+        ) {
+
+            throw new Error(
+
+                "Unexpected dashboard response."
+
+            );
+
+        }
+
+
+        // ==========================================
+        // DASHBOARD STATISTICS
+        // ==========================================
+
+        const metrics = [
+
+            "active_bookings",
+
+            "upcoming_matches",
+
+            "open_disputes"
+
+        ];
+
+
+        for (const key of metrics) {
+
+            const element = document.getElementById(
+                key
+            );
+
+
+            if (element) {
+
+                element.textContent =
+
+                    data.metrics[key] ?? 0;
+
+            }
+
+        }
+
+
+        // ==========================================
+        // DISPLAY UPCOMING MATCHES
+        // ==========================================
+
+        upcomingRows(
+
+            data.upcoming_matches
+
+        );
+
+
+        // ==========================================
+        // DISPLAY ACTIVE BOOKINGS
+        // ==========================================
+
+        activeBookingRows(
+
+            data.active_bookings
+
+        );
+
+
+    } catch (error) {
+
+        showError(error.message);
+
+
+        renderRows(
+
+            "upcoming",
+
+            [],
+
+            "Unable to load upcoming matches."
+
+        );
+
+
+        renderRows(
+
+            "my-active",
+
+            [],
+
+            "Unable to load active bookings."
+
+        );
+
+    }
+
+}
+
+
+// ======================================================
+// INITIALIZE SIDEBAR
+// ======================================================
+
+setupSidebar();
+
+
+// ======================================================
+// INITIALIZE LOGOUT
+// ======================================================
+
+$("#logout")?.addEventListener(
+
+    "click",
+
+    logout
+
+);
+
+
+// ======================================================
+// INITIALIZE PLAYER DASHBOARD
+// ======================================================
+
+if (
+
+    document.body.dataset.role === "player" &&
+
+    document.body.dataset.page === "home"
+
+) {
+
+    loadPlayerDashboard();
 
 }

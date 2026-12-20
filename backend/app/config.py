@@ -22,3 +22,11 @@ COOKIE_SECURE = (
 
 if len(SESSION_SECRET) < 32:
     raise ValueError("SESSION_SECRET must be at least 32 characters")
+
+# ======================================================
+# ROOM PASSWORD ENCRYPTION
+# ======================================================
+
+ROOM_ENCRYPTION_KEY = os.environ[
+    "ROOM_ENCRYPTION_KEY"
+]

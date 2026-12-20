@@ -1,5 +1,22 @@
 import logging
 
+from fastapi import Response
+
+from typing import Literal
+
+from pydantic import (
+    BaseModel,
+    Field,
+    AwareDatetime,
+    ConfigDict
+)
+
+from app.services.tournament_service import (
+    get_admin_tournaments,
+    get_admin_rounds,
+    add_tournament_round
+)
+
 from fastapi import (
     APIRouter,
     Request,
@@ -164,3 +181,308 @@ def tournament_details(
         )
 
     return tournament
+
+# ======================================================
+# MATCH INPUT VALIDATION
+# ======================================================
+
+class AdminMatchInput(BaseModel):
+
+    model_config = ConfigDict(
+        extra="forbid"
+    )
+
+    map: Literal[
+        "Bermuda",
+        "Purgatory",
+        "Kalahari",
+        "Alpine",
+        "Nexterra"
+    ]
+
+    starts_at: AwareDatetime
+
+
+# ======================================================
+# ROUND INPUT VALIDATION
+# ======================================================
+
+class AdminRoundInput(BaseModel):
+
+    model_config = ConfigDict(
+
+        extra="forbid",
+
+        str_strip_whitespace=True
+
+    )
+
+    name: str = Field(
+
+        min_length=1,
+
+        max_length=100
+
+    )
+
+    teams: int = Field(
+
+        ge=1
+
+    )
+
+    matches: list[AdminMatchInput] = Field(
+
+        min_length=1,
+
+        max_length=100
+
+    )
+
+
+# ======================================================
+# GET ADMIN TOURNAMENT DROPDOWN
+# ======================================================
+
+@router.get("/management/options")
+def admin_tournament_options(
+
+    response: Response,
+
+    admin=Depends(require_admin),
+
+    db: Session = Depends(get_db)
+
+):
+
+    response.headers["Cache-Control"] = "no-store"
+
+
+    try:
+
+        return get_admin_tournaments(
+
+            db=db,
+
+            admin_id=admin.user_id
+
+        )
+
+
+    except SQLAlchemyError as exc:
+
+        db.rollback()
+
+        logger.error(
+
+            "Tournament options error: %s",
+
+            type(exc).__name__
+
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to load tournaments."
+
+        ) from exc
+
+
+# ======================================================
+# GET ADMIN ROUNDS AND GROUPS
+# ======================================================
+
+@router.get("/{tournament_id}/rounds")
+def admin_rounds(
+
+    tournament_id: int,
+
+    response: Response,
+
+    admin=Depends(require_admin),
+
+    db: Session = Depends(get_db)
+
+):
+
+    response.headers["Cache-Control"] = "no-store"
+
+
+    try:
+
+        result = get_admin_rounds(
+
+            db=db,
+
+            tournament_id=tournament_id,
+
+            admin_id=admin.user_id
+
+        )
+
+
+        if result is None:
+
+            raise HTTPException(
+
+                status_code=404,
+
+                detail="Tournament not found."
+
+            )
+
+
+        return result
+
+
+    except SQLAlchemyError as exc:
+
+        db.rollback()
+
+        logger.error(
+
+            "Admin rounds database error: %s",
+
+            type(exc).__name__
+
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to load rounds and groups."
+
+        ) from exc
+
+
+# ======================================================
+# CREATE ADDITIONAL ROUND
+# ======================================================
+
+@router.post(
+    "/{tournament_id}/rounds",
+    status_code=201
+)
+def create_additional_round(
+
+    tournament_id: int,
+
+    request: Request,
+
+    data: AdminRoundInput,
+
+    csrf_token: str = Header(
+
+        ...,
+
+        alias="X-CSRF-Token"
+
+    ),
+
+    admin=Depends(require_admin),
+
+    db: Session = Depends(get_db)
+
+):
+
+    verify_csrf(
+
+        request,
+
+        csrf_token
+
+    )
+
+
+    try:
+
+        result = add_tournament_round(
+
+            db=db,
+
+            tournament_id=tournament_id,
+
+            data=data,
+
+            admin_id=admin.user_id
+
+        )
+
+
+        if result is None:
+
+            raise HTTPException(
+
+                status_code=404,
+
+                detail="Tournament not found."
+
+            )
+
+
+        return result
+
+
+    except HTTPException:
+
+        db.rollback()
+
+        raise
+
+
+    except ValueError as exc:
+
+        db.rollback()
+
+        raise HTTPException(
+
+            status_code=422,
+
+            detail=str(exc)
+
+        ) from exc
+
+
+    except IntegrityError as exc:
+
+        db.rollback()
+
+        logger.error(
+
+            "Round integrity error: %s",
+
+            type(exc).__name__
+
+        )
+
+        raise HTTPException(
+
+            status_code=409,
+
+            detail="Round or match already exists."
+
+        ) from exc
+
+
+    except SQLAlchemyError as exc:
+
+        db.rollback()
+
+        logger.error(
+
+            "Round creation database error: %s",
+
+            type(exc).__name__
+
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to create round."
+
+        ) from exc

@@ -1618,3 +1618,4572 @@ if (
     loadPlayerDashboard();
 
 }
+
+// ======================================================
+// ADMIN ROUNDS AND MATCHES
+// ======================================================
+
+async function initializeAdminRounds() {
+
+    const select = $("#tournament-select");
+
+    const roundList = $("#round-list");
+
+    const form = $("#add-round-form");
+
+    const editorBox = $("#new-round");
+
+    const status = form.querySelector(".form-status");
+
+    const submit = form.querySelector(
+        '[type="submit"]'
+    );
+
+
+    let currentTournament = null;
+
+    let requestNumber = 0;
+
+    let saving = false;
+
+
+    // ==================================================
+    // GENERATE ROUND CREATION FORM
+    // ==================================================
+
+    function createRoundForm(maxTeams) {
+
+        editorBox.innerHTML = `
+
+            <div class="fields">
+
+                <label>
+
+                    Number of participating squads
+
+                    <input
+                        name="teams"
+                        type="number"
+                        min="1"
+                        max="${esc(maxTeams)}"
+                        value="${Math.min(maxTeams, 12)}"
+                        required
+                    >
+
+                </label>
+
+            </div>
+
+            ${roundEditor(false)}
+
+        `;
+
+    }
+
+
+    // ==================================================
+    // DISPLAY SQUAD ALLOCATION
+    // ==================================================
+
+    function renderSquads(group) {
+
+        if (!group.squads.length) {
+
+            return `
+
+                <div class="empty">
+
+                    No squads assigned to this group.
+
+                </div>
+
+            `;
+
+        }
+
+
+        return `
+
+            <div class="table-wrap">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th>Tournament slot</th>
+
+                            <th>Squad</th>
+
+                            <th>Captain</th>
+
+                            <th>Qualification</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        ${group.squads.map(squad => `
+
+                            <tr>
+
+                                <td>
+
+                                    Slot ${esc(squad.tournament_slot)}
+
+                                </td>
+
+                                <td>
+
+                                    <strong>
+
+                                        ${esc(squad.team_name)}
+
+                                    </strong>
+
+                                </td>
+
+                                <td>
+
+                                    ${esc(squad.captain)}
+
+                                </td>
+
+                                <td>
+
+                                    <span class="badge">
+
+                                        ${esc(squad.qualification_status)}
+
+                                    </span>
+
+                                </td>
+
+                            </tr>
+
+                        `).join("")}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        `;
+
+    }
+
+
+    // ==================================================
+    // DISPLAY INDIVIDUAL MATCH LOBBY SLOTS
+    // ==================================================
+
+    function renderLobby(group, match) {
+
+        const occupied = new Map();
+
+
+        for (const squad of group.squads) {
+
+            const seat = squad.seats?.[match.id];
+
+
+            if (seat !== undefined && seat !== null) {
+
+                occupied.set(
+
+                    Number(seat),
+
+                    squad
+
+                );
+
+            }
+
+        }
+
+
+        const rows = [];
+
+
+        for (
+
+            let number = 1;
+
+            number <= group.capacity;
+
+            number++
+
+        ) {
+
+            const squad = occupied.get(number);
+
+
+            rows.push(`
+
+                <tr>
+
+                    <td>
+
+                        <strong>
+
+                            Slot ${String(number).padStart(2, "0")}
+
+                        </strong>
+
+                    </td>
+
+                    <td>
+
+                        ${squad ? esc(squad.team_name) : "—"}
+
+                    </td>
+
+                    <td>
+
+                        ${squad ? esc(squad.captain) : "—"}
+
+                    </td>
+
+                    <td>
+
+                        ${
+
+                            squad
+
+                            ? `
+
+                                <span class="badge confirmed">
+
+                                    Assigned
+
+                                </span>
+
+                            `
+
+                            : `
+
+                                <span class="badge">
+
+                                    Unassigned
+
+                                </span>
+
+                            `
+
+                        }
+
+                    </td>
+
+                </tr>
+
+            `);
+
+        }
+
+
+        return `
+
+            <div class="panel-head">
+
+                <div>
+
+                    <h3>
+
+                        Match ${esc(match.number)}
+                        lobby
+
+                    </h3>
+
+                    <p>
+
+                        ${occupied.size} of
+                        ${esc(group.capacity)}
+                        slots assigned ·
+
+                        ${group.capacity - occupied.size}
+                        unassigned
+
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <div class="table-wrap">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th>Lobby slot</th>
+
+                            <th>Squad</th>
+
+                            <th>Captain</th>
+
+                            <th>Status</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        ${rows.join("")}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        `;
+
+    }
+
+
+    // ==================================================
+    // DISPLAY MATCH SCHEDULE
+    // ==================================================
+
+    function renderMatches(group, tournamentId) {
+
+        if (!group.matches.length) {
+
+            return `
+
+                <div class="empty">
+
+                    No matches configured.
+
+                </div>
+
+            `;
+
+        }
+
+
+        return `
+
+            <div class="table-wrap">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th>Match</th>
+
+                            <th>Start (IST)</th>
+
+                            <th>Map</th>
+
+                            <th>Status</th>
+
+                            <th>Room</th>
+
+                            <th>Actions</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        ${group.matches.map(match => `
+
+                            <tr>
+
+                                <td>
+
+                                    Match ${esc(match.number)}
+
+                                </td>
+
+                                <td>
+
+                                    ${esc(when(match.starts_at))}
+
+                                </td>
+
+                                <td>
+
+                                    ${esc(match.map)}
+
+                                </td>
+
+                                <td>
+
+                                    <span class="badge">
+
+                                        ${esc(match.status)}
+
+                                    </span>
+
+                                </td>
+
+                                <td>
+
+                                    ${
+
+                                        match.room_status === "published"
+
+                                        ? `
+
+                                            <span class="badge published">
+
+                                                Published
+
+                                            </span>
+
+                                        `
+
+                                        : `
+
+                                            <span class="badge pending">
+
+                                                Pending
+
+                                            </span>
+
+                                        `
+
+                                    }
+
+                                </td>
+
+                                <td>
+
+                                    <div class="table-actions">
+
+                                        <button
+                                            type="button"
+                                            class="btn secondary"
+                                            data-lobby-match="${esc(match.id)}"
+                                            data-lobby-group="${esc(group.id)}"
+                                        >
+
+                                            View lobby
+
+                                        </button>
+
+
+                                        <a
+                                            class="btn secondary"
+                                            href="admin-rooms.html?tournament=${encodeURIComponent(tournamentId)}&match=${encodeURIComponent(match.id)}"
+                                        >
+
+                                            Room
+
+                                        </a>
+
+
+                                        <a
+                                            class="btn secondary"
+                                            href="admin-results.html?tournament=${encodeURIComponent(tournamentId)}&match=${encodeURIComponent(match.id)}"
+                                        >
+
+                                            Results
+
+                                        </a>
+
+                                    </div>
+
+                                </td>
+
+                            </tr>
+
+                        `).join("")}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        `;
+
+    }
+
+
+    // ==================================================
+    // DISPLAY GROUPS
+    // ==================================================
+
+    function renderGroup(group, tournamentId) {
+
+        return `
+
+            <section class="round-card">
+
+                <div class="section-heading">
+
+                    <div>
+
+                        <h3>
+
+                            ${esc(group.name)}
+
+                        </h3>
+
+                        <p>
+
+                            ${esc(group.assigned)}
+                            of
+                            ${esc(group.capacity)}
+                            squads assigned
+
+                        </p>
+
+                    </div>
+
+                    <span class="badge">
+
+                        ${esc(group.matches.length)}
+                        matches
+
+                    </span>
+
+                </div>
+
+
+                <!-- Assigned squads -->
+
+                <h3 class="subheading">
+
+                    Assigned squads
+
+                </h3>
+
+                ${renderSquads(group)}
+
+
+                <!-- Match schedule -->
+
+                <h3 class="subheading">
+
+                    Match schedule
+
+                </h3>
+
+                ${renderMatches(group, tournamentId)}
+
+
+                <!-- Individual lobby details -->
+
+                <div
+                    id="lobby-group-${esc(group.id)}"
+                    hidden
+                ></div>
+
+            </section>
+
+        `;
+
+    }
+
+
+    // ==================================================
+    // DISPLAY ROUNDS
+    // ==================================================
+
+    function renderRounds(data) {
+
+        if (!data.rounds.length) {
+
+            roundList.innerHTML = `
+
+                <section class="panel">
+
+                    <div class="empty">
+
+                        No rounds available.
+
+                    </div>
+
+                </section>
+
+            `;
+
+            return;
+
+        }
+
+
+        roundList.innerHTML = `
+
+            <!-- Tournament statistics -->
+
+            <div class="stats">
+
+                <section class="stat">
+
+                    <span>Total rounds</span>
+
+                    <strong>
+
+                        ${esc(data.total_rounds)}
+
+                    </strong>
+
+                </section>
+
+
+                <section class="stat">
+
+                    <span>Total groups</span>
+
+                    <strong>
+
+                        ${esc(data.total_groups)}
+
+                    </strong>
+
+                </section>
+
+
+                <section class="stat">
+
+                    <span>Total matches</span>
+
+                    <strong>
+
+                        ${esc(data.total_matches)}
+
+                    </strong>
+
+                </section>
+
+            </div>
+
+
+            <!-- Tournament rounds -->
+
+            ${data.rounds.map(round => `
+
+                <section class="panel">
+
+                    <div class="panel-head">
+
+                        <div>
+
+                            <span class="muted">
+
+                                Round ${esc(round.number)}
+
+                            </span>
+
+                            <h2>
+
+                                ${esc(round.name)}
+
+                            </h2>
+
+                            <p>
+
+                                ${esc(round.groups.length)}
+                                groups
+
+                                ${
+
+                                    round.qualifying_teams != null
+
+                                    ? `
+
+                                        · ${esc(round.qualifying_teams)}
+                                        squads advance
+
+                                    `
+
+                                    : ""
+
+                                }
+
+                            </p>
+
+                        </div>
+
+
+                        <span class="badge">
+
+                            ${esc(round.status)}
+
+                        </span>
+
+                    </div>
+
+
+                    ${
+
+                        round.groups.length
+
+                        ? round.groups.map(group =>
+
+                            renderGroup(group, data.id)
+
+                        ).join("")
+
+                        : `
+
+                            <div class="empty">
+
+                                No groups configured.
+
+                            </div>
+
+                        `
+
+                    }
+
+                </section>
+
+            `).join("")}
+
+        `;
+
+    }
+
+
+    // ==================================================
+    // VIEW INDIVIDUAL MATCH LOBBY
+    // ==================================================
+
+    roundList.addEventListener("click", event => {
+
+        const button = event.target.closest(
+
+            "[data-lobby-match]"
+
+        );
+
+
+        if (!button || !currentTournament) {
+
+            return;
+
+        }
+
+
+        const matchId = Number(
+
+            button.dataset.lobbyMatch
+
+        );
+
+
+        const groupId = Number(
+
+            button.dataset.lobbyGroup
+
+        );
+
+
+        const group = currentTournament.rounds
+
+            .flatMap(round => round.groups)
+
+            .find(item => item.id === groupId);
+
+
+        if (!group) {
+
+            return;
+
+        }
+
+
+        const match = group.matches.find(
+
+            item => item.id === matchId
+
+        );
+
+
+        if (!match) {
+
+            return;
+
+        }
+
+
+        const container = document.getElementById(
+
+            `lobby-group-${groupId}`
+
+        );
+
+
+        if (!container) {
+
+            return;
+
+        }
+
+
+        // Collapse when clicking the same match
+
+        if (
+
+            !container.hidden &&
+
+            container.dataset.matchId === String(matchId)
+
+        ) {
+
+            container.hidden = true;
+
+            return;
+
+        }
+
+
+        container.innerHTML = renderLobby(
+
+            group,
+
+            match
+
+        );
+
+
+        container.dataset.matchId = String(matchId);
+
+        container.hidden = false;
+
+
+        container.scrollIntoView({
+
+            behavior: "smooth",
+
+            block: "nearest"
+
+        });
+
+    });
+
+
+    // ==================================================
+    // LOAD SELECTED TOURNAMENT
+    // ==================================================
+
+    async function loadRounds() {
+
+        const tournamentId = select.value;
+
+        const version = ++requestNumber;
+
+
+        currentTournament = null;
+
+        submit.disabled = true;
+
+        editorBox.replaceChildren();
+
+        status.textContent = "";
+
+
+        const errorBox = $("#page-error");
+
+        if (errorBox) {
+
+            errorBox.hidden = true;
+
+        }
+
+
+        if (!tournamentId) {
+
+            roundList.innerHTML = `
+
+                <section class="panel">
+
+                    <div class="empty">
+
+                        Select a tournament to view rounds.
+
+                    </div>
+
+                </section>
+
+            `;
+
+            return false;
+
+        }
+
+
+        roundList.innerHTML = `
+
+            <section class="panel">
+
+                <div class="empty">
+
+                    Loading rounds and matches…
+
+                </div>
+
+            </section>
+
+        `;
+
+
+        try {
+
+            const data = await getJSON(
+
+                `/api/v1/tournaments/${encodeURIComponent(tournamentId)}/rounds`
+
+            );
+
+
+            // Ignore outdated responses
+
+            if (version !== requestNumber) {
+
+                return false;
+
+            }
+
+
+            currentTournament = data;
+
+
+            renderRounds(data);
+
+
+            // Get capacity of the last round
+
+            const previousRound = data.rounds.at(-1);
+
+
+            const maxTeams = previousRound
+
+                ? previousRound.groups.reduce(
+
+                    (total, group) =>
+
+                        total + Number(group.capacity),
+
+                    0
+
+                )
+
+                : 0;
+
+
+            if (
+
+                data.status === "completed" ||
+
+                data.status === "cancelled" ||
+
+                previousRound?.status === "cancelled" ||
+
+                maxTeams < 1
+
+            ) {
+
+                status.textContent =
+
+                    "Additional rounds are unavailable.";
+
+                submit.disabled = true;
+
+            } else {
+
+                createRoundForm(maxTeams);
+
+                submit.disabled = false;
+
+            }
+
+
+            // Preserve selected tournament in URL
+
+            const url = new URL(window.location.href);
+
+            url.searchParams.set(
+
+                "tournament",
+
+                tournamentId
+
+            );
+
+
+            window.history.replaceState(
+
+                null,
+
+                "",
+
+                url
+
+            );
+
+
+            return true;
+
+
+        } catch (error) {
+
+            if (version !== requestNumber) {
+
+                return false;
+
+            }
+
+
+            roundList.innerHTML = `
+
+                <section class="panel">
+
+                    <div class="empty">
+
+                        Unable to load tournament rounds.
+
+                    </div>
+
+                </section>
+
+            `;
+
+
+            showError(error.message);
+
+            return false;
+
+        }
+
+    }
+
+
+    // ==================================================
+    // LOAD TOURNAMENT DROPDOWN
+    // ==================================================
+
+    async function loadTournaments() {
+
+        submit.disabled = true;
+
+        select.disabled = true;
+
+
+        try {
+
+            const tournaments = await getJSON(
+
+                "/api/v1/tournaments/management/options"
+
+            );
+
+
+            select.replaceChildren();
+
+
+            if (!tournaments.length) {
+
+                select.add(
+
+                    new Option(
+
+                        "No tournaments available",
+
+                        ""
+
+                    )
+
+                );
+
+
+                roundList.innerHTML = `
+
+                    <section class="panel">
+
+                        <div class="empty">
+
+                            Create a tournament first.
+
+                        </div>
+
+                    </section>
+
+                `;
+
+                return;
+
+            }
+
+
+            // Populate tournament dropdown
+
+            for (const tournament of tournaments) {
+
+                select.add(
+
+                    new Option(
+
+                        `${tournament.name} — #${tournament.id}`,
+
+                        tournament.id
+
+                    )
+
+                );
+
+            }
+
+
+            // Read tournament ID from URL
+
+            const params = new URLSearchParams(
+
+                window.location.search
+
+            );
+
+
+            const requestedId = params.get(
+
+                "tournament"
+
+            );
+
+
+            const exists = tournaments.some(
+
+                tournament =>
+
+                    String(tournament.id) === requestedId
+
+            );
+
+
+            if (exists) {
+
+                select.value = requestedId;
+
+            }
+
+
+            select.disabled = false;
+
+            await loadRounds();
+
+
+        } catch (error) {
+
+            showError(error.message);
+
+        }
+
+    }
+
+
+    // ==================================================
+    // TOURNAMENT SELECTION CHANGE
+    // ==================================================
+
+    select.addEventListener("change", loadRounds);
+
+
+    // ==================================================
+    // ADD NEW ROUND
+    // ==================================================
+
+    form.addEventListener("submit", async event => {
+
+        event.preventDefault();
+
+
+        if (
+
+            saving ||
+
+            !currentTournament ||
+
+            submit.disabled ||
+
+            !form.reportValidity()
+
+        ) {
+
+            return;
+
+        }
+
+
+        const tournamentId = currentTournament.id;
+
+        let created = false;
+
+
+        try {
+
+            // Read round configuration
+
+            const editor = editorBox.querySelector(
+
+                ".round-editor"
+
+            );
+
+
+            const round = readRound(editor);
+
+
+            const teams = Number(
+
+                form.elements.namedItem("teams").value
+
+            );
+
+
+            if (
+
+                !Number.isInteger(teams) ||
+
+                teams < 1
+
+            ) {
+
+                throw new Error(
+
+                    "Enter a valid number of squads."
+
+                );
+
+            }
+
+
+            // Prevent duplicate submission
+
+            saving = true;
+
+            submit.disabled = true;
+
+            select.disabled = true;
+
+
+            status.textContent = "Creating round…";
+
+
+            // Fetch CSRF token
+
+            const token = await getJSON(
+
+                "/auth/csrf"
+
+            );
+
+
+            if (!token.csrf_token) {
+
+                throw new Error(
+
+                    "Unable to verify your session."
+
+                );
+
+            }
+
+
+            // Send round details to FastAPI
+
+            const response = await fetch(
+
+                `/api/v1/tournaments/${encodeURIComponent(tournamentId)}/rounds`,
+
+                {
+
+                    method: "POST",
+
+                    credentials: "same-origin",
+
+                    headers: {
+
+                        "Content-Type": "application/json",
+
+                        "X-CSRF-Token": token.csrf_token
+
+                    },
+
+                    body: JSON.stringify({
+
+                        name: round.name,
+
+                        teams: teams,
+
+                        matches: round.matches
+
+                    })
+
+                }
+
+            );
+
+
+            if (response.status === 401) {
+
+                window.location.replace("/login");
+
+                return;
+
+            }
+
+
+            const result = await response.json().catch(
+
+                () => null
+
+            );
+
+
+            if (!response.ok) {
+
+                let message = "Unable to create round.";
+
+
+                if (typeof result?.detail === "string") {
+
+                    message = result.detail;
+
+                } else if (Array.isArray(result?.detail)) {
+
+                    message = result.detail.map(
+
+                        item => item.msg
+
+                    ).join(", ");
+
+                }
+
+
+                throw new Error(message);
+
+            }
+
+
+            created = true;
+
+
+            // Reload updated tournament data
+
+            const refreshed = await loadRounds();
+
+
+            status.textContent = refreshed
+
+                ? "Round created successfully."
+
+                : "Round created. Refresh to view it.";
+
+
+        } catch (error) {
+
+            status.textContent = error.message;
+
+
+        } finally {
+
+            saving = false;
+
+            select.disabled = false;
+
+
+            if (!created) {
+
+                submit.disabled = !currentTournament;
+
+            }
+
+        }
+
+    });
+
+
+    // ==================================================
+    // INITIALIZE TOURNAMENT DATA
+    // ==================================================
+
+    await loadTournaments();
+
+}
+
+
+// ======================================================
+// INITIALIZE ADMIN ROUNDS PAGE
+// ======================================================
+
+if (
+
+    document.body.dataset.role === "admin" &&
+
+    document.body.dataset.page === "rounds"
+
+) {
+
+    initializeAdminRounds().catch(error => {
+
+        showError(error.message);
+
+    });
+
+}
+
+// ======================================================
+// ADMIN ROOM MANAGEMENT
+// ======================================================
+
+async function initializeAdminRooms() {
+
+    const tournamentSelect = $("#tournament-select");
+
+    const matchSelect = $("#match-select");
+
+    const form = $("#room-form");
+
+    const info = $("#room-info");
+
+    const recipients = $("#recipients");
+
+    const status = form.querySelector(".form-status");
+
+    const submit = form.querySelector(
+        '[type="submit"]'
+    );
+
+
+    const params = new URLSearchParams(
+        window.location.search
+    );
+
+
+    let requestVersion = 0;
+
+    let saving = false;
+
+    let loadedMatch = null;
+
+
+    // ==================================================
+    // RESET ROOM FORM
+    // ==================================================
+
+    function resetRoom() {
+
+        loadedMatch = null;
+
+        form.reset();
+
+        submit.disabled = true;
+
+        status.textContent = "";
+
+        info.textContent = "Select a match.";
+
+
+        recipients.innerHTML = `
+
+            <tr>
+
+                <td colspan="4" class="empty">
+
+                    Select a match.
+
+                </td>
+
+            </tr>
+
+        `;
+
+    }
+
+
+    // ==================================================
+    // DISPLAY ELIGIBLE RECIPIENTS
+    // ==================================================
+
+    function renderRecipients(rows) {
+
+        if (!rows.length) {
+
+            recipients.innerHTML = `
+
+                <tr>
+
+                    <td colspan="4" class="empty">
+
+                        No eligible recipients found.
+
+                    </td>
+
+                </tr>
+
+            `;
+
+            return;
+
+        }
+
+
+        recipients.innerHTML = rows.map(row => `
+
+            <tr>
+
+                <td>
+
+                    ${esc(row.team_name)}
+
+                </td>
+
+                <td>
+
+                    ${esc(row.email)}
+
+                </td>
+
+                <td>
+
+                    <span class="badge">
+
+                        ${esc(
+                            row.delivery_status.replaceAll("_", " ")
+                        )}
+
+                    </span>
+
+                </td>
+
+                <td>
+
+                    ${esc(when(row.updated_at))}
+
+                </td>
+
+            </tr>
+
+        `).join("");
+
+    }
+
+
+    // ==================================================
+    // LOAD ROOM DETAILS
+    // ==================================================
+
+    async function loadRoom() {
+
+        const matchId = matchSelect.value;
+
+        const version = ++requestVersion;
+
+        resetRoom();
+
+
+        if (!matchId) {
+
+            return false;
+
+        }
+
+
+        info.textContent = "Loading room information…";
+
+
+        try {
+
+            const data = await getJSON(
+
+                `/api/v1/matches/${encodeURIComponent(matchId)}/room`
+
+            );
+
+
+            if (version !== requestVersion) {
+
+                return false;
+
+            }
+
+
+            const room = data.room;
+
+            const match = data.match;
+
+
+            renderRecipients(data.recipients);
+
+
+            // Existing room
+
+            if (room?.is_published) {
+
+                form.elements.room_id.value = room.room_id;
+
+
+                info.innerHTML = `
+
+                    <h3>Room published</h3>
+
+                    <p>
+
+                        ${esc(match.group_name)}
+                        · Match ${esc(match.match_number)}
+
+                    </p>
+
+                    <p>
+
+                        Room ID
+                        <strong>${esc(room.room_id)}</strong>
+
+                    </p>
+
+                    <p>
+
+                        Published
+                        ${esc(when(room.published_at))}
+
+                    </p>
+
+                    <p>
+
+                        Version ${esc(room.version)}
+
+                    </p>
+
+                    <span class="badge published">
+
+                        Published
+
+                    </span>
+
+                `;
+
+
+                submit.textContent = "Update room";
+
+
+            } else {
+
+                info.innerHTML = `
+
+                    <h3>Room pending</h3>
+
+                    <p>
+
+                        ${esc(match.group_name)}
+                        · Match ${esc(match.match_number)}
+
+                    </p>
+
+                    <p>
+
+                        Map ${esc(match.map_name)}
+
+                    </p>
+
+                    <p>
+
+                        ${esc(when(match.scheduled_at))}
+
+                    </p>
+
+                    <span class="badge pending">
+
+                        Pending
+
+                    </span>
+
+                `;
+
+
+                submit.textContent = "Publish room";
+
+            }
+
+
+            loadedMatch = matchId;
+
+
+            submit.disabled = !(
+
+                ["scheduled", "ongoing"].includes(
+                    match.status
+                ) &&
+
+                ["scheduled", "ongoing"].includes(
+                    match.round_status
+                ) &&
+
+                ["open", "closed", "ongoing"].includes(
+                    match.tournament_status
+                )
+
+            );
+
+
+            return true;
+
+
+        } catch (error) {
+
+            if (version === requestVersion) {
+
+                showError(error.message);
+
+                info.textContent =
+                    "Unable to load room information.";
+
+            }
+
+            return false;
+
+        }
+
+    }
+
+
+    // ==================================================
+    // LOAD MATCHES
+    // ==================================================
+
+    async function loadMatches(preferredMatch = null) {
+
+        const tournamentId = tournamentSelect.value;
+
+        const version = ++requestVersion;
+
+
+        resetRoom();
+
+        matchSelect.replaceChildren();
+
+        matchSelect.disabled = true;
+
+
+        if (!tournamentId) {
+
+            return;
+
+        }
+
+
+        try {
+
+            const data = await getJSON(
+
+                `/api/v1/tournaments/${encodeURIComponent(tournamentId)}/rounds`
+
+            );
+
+
+            if (version !== requestVersion) {
+
+                return;
+
+            }
+
+
+            for (const round of data.rounds) {
+
+                for (const group of round.groups) {
+
+                    for (const match of group.matches) {
+
+                        const label =
+
+                            `${round.name} · ` +
+
+                            `${group.name} · ` +
+
+                            `Match ${match.number} · ` +
+
+                            `${match.map} · ` +
+
+                            `${when(match.starts_at)}`;
+
+
+                        matchSelect.add(
+
+                            new Option(
+
+                                label,
+
+                                match.id
+
+                            )
+
+                        );
+
+                    }
+
+                }
+
+            }
+
+
+            if (!matchSelect.options.length) {
+
+                matchSelect.add(
+
+                    new Option(
+
+                        "No matches available",
+
+                        ""
+
+                    )
+
+                );
+
+                return;
+
+            }
+
+
+            matchSelect.disabled = false;
+
+
+            if (
+
+                preferredMatch &&
+
+                [...matchSelect.options].some(
+
+                    option => option.value === preferredMatch
+
+                )
+
+            ) {
+
+                matchSelect.value = preferredMatch;
+
+            }
+
+
+            await loadRoom();
+
+
+        } catch (error) {
+
+            if (version === requestVersion) {
+
+                showError(error.message);
+
+            }
+
+        }
+
+    }
+
+
+    // ==================================================
+    // PUBLISH ROOM
+    // ==================================================
+
+    form.addEventListener("submit", async event => {
+
+        event.preventDefault();
+
+
+        if (
+
+            saving ||
+
+            submit.disabled ||
+
+            !form.reportValidity()
+
+        ) {
+
+            return;
+
+        }
+
+
+        const matchId = matchSelect.value;
+
+
+        if (!matchId || loadedMatch !== matchId) {
+
+            status.textContent = "Select a valid match.";
+
+            return;
+
+        }
+
+
+        const roomId = form.elements.room_id.value.trim();
+
+        const password = form.elements.password.value;
+
+        const notify = form.elements.notify.checked;
+
+
+        if (!roomId || !password.trim()) {
+
+            status.textContent =
+                "Enter room ID and password.";
+
+            return;
+
+        }
+
+
+        if (!window.confirm(
+
+            "Publish these credentials to the assigned squads?"
+
+        )) {
+
+            return;
+
+        }
+
+
+        saving = true;
+
+        submit.disabled = true;
+
+        tournamentSelect.disabled = true;
+
+        matchSelect.disabled = true;
+
+        status.textContent = "Publishing room…";
+
+
+        try {
+
+            const token = await getJSON("/auth/csrf");
+
+
+            const response = await fetch(
+
+                `/api/v1/matches/${encodeURIComponent(matchId)}/room`,
+
+                {
+
+                    method: "PUT",
+
+                    credentials: "same-origin",
+
+                    headers: {
+
+                        "Content-Type": "application/json",
+
+                        "X-CSRF-Token": token.csrf_token
+
+                    },
+
+                    body: JSON.stringify({
+
+                        room_id: roomId,
+
+                        password: password,
+
+                        notify: notify
+
+                    })
+
+                }
+
+            );
+
+
+            const result = await response.json();
+
+
+            if (!response.ok) {
+
+                throw new Error(
+
+                    typeof result.detail === "string"
+
+                        ? result.detail
+
+                        : "Unable to publish room."
+
+                );
+
+            }
+
+
+            form.elements.password.value = "";
+
+
+            const refreshed = await loadRoom();
+
+
+            status.textContent = refreshed
+
+                ? `Room published. ${result.emails_queued} emails queued.`
+
+                : "Room published. Refresh to view updated information.";
+
+
+        } catch (error) {
+
+            status.textContent = error.message;
+
+            submit.disabled = false;
+
+
+        } finally {
+
+            saving = false;
+
+            tournamentSelect.disabled = false;
+
+            matchSelect.disabled = false;
+
+        }
+
+    });
+
+
+    // ==================================================
+    // DROPDOWN EVENTS
+    // ==================================================
+
+    tournamentSelect.addEventListener(
+
+        "change",
+
+        () => loadMatches()
+
+    );
+
+
+    matchSelect.addEventListener(
+
+        "change",
+
+        loadRoom
+
+    );
+
+
+    // ==================================================
+    // LOAD TOURNAMENTS
+    // ==================================================
+
+    resetRoom();
+
+
+    const tournaments = await getJSON(
+
+        "/api/v1/tournaments/management/options"
+
+    );
+
+
+    tournamentSelect.replaceChildren();
+
+
+    if (!tournaments.length) {
+
+        tournamentSelect.add(
+
+            new Option(
+
+                "No tournaments available",
+
+                ""
+
+            )
+
+        );
+
+        return;
+
+    }
+
+
+    for (const tournament of tournaments) {
+
+        tournamentSelect.add(
+
+            new Option(
+
+                `${tournament.name} — #${tournament.id}`,
+
+                tournament.id
+
+            )
+
+        );
+
+    }
+
+
+    const selectedTournament = params.get(
+        "tournament"
+    );
+
+
+    if (
+
+        tournaments.some(
+
+            item => String(item.id) === selectedTournament
+
+        )
+
+    ) {
+
+        tournamentSelect.value = selectedTournament;
+
+    }
+
+
+    await loadMatches(
+
+        params.get("match")
+
+    );
+
+}
+
+
+// ======================================================
+// PLAYER ROOM CREDENTIALS
+// ======================================================
+
+async function initializePlayerCredentials() {
+
+    const tbody = $("#credential-list");
+
+
+    const matches = await getJSON(
+
+        "/api/v1/me/room-credentials"
+
+    );
+
+
+    if (!matches.length) {
+
+        tbody.innerHTML = `
+
+            <tr>
+
+                <td colspan="7" class="empty">
+
+                    No eligible matches found.
+
+                </td>
+
+            </tr>
+
+        `;
+
+        return;
+
+    }
+
+
+    tbody.innerHTML = matches.map(match => `
+
+        <tr data-credential-match="${esc(match.match_id)}">
+
+            <td>
+
+                ${esc(match.tournament_name)}
+
+            </td>
+
+            <td>
+
+                ${esc(match.round_name)}
+
+                <br>
+
+                ${esc(match.group_name)}
+
+                · Match ${esc(match.number)}
+
+                <br>
+
+                <span class="muted">
+
+                    ${esc(match.map)}
+
+                </span>
+
+            </td>
+
+            <td>
+
+                ${esc(when(match.starts_at))}
+
+            </td>
+
+            <td>
+
+                <strong>
+
+                    ${esc(match.slot)}
+
+                </strong>
+
+            </td>
+
+            <td data-room-id>
+
+                ${match.published ? "Hidden" : "Pending"}
+
+            </td>
+
+            <td data-room-password>
+
+                ${match.published ? "••••••" : "—"}
+
+            </td>
+
+            <td>
+
+                ${
+
+                    match.published
+
+                    ? `
+
+                        <button
+                            type="button"
+                            class="btn secondary"
+                            data-reveal="${esc(match.match_id)}"
+                        >
+
+                            Reveal
+
+                        </button>
+
+                    `
+
+                    : `
+
+                        <span class="badge pending">
+
+                            Pending
+
+                        </span>
+
+                    `
+
+                }
+
+            </td>
+
+        </tr>
+
+    `).join("");
+
+
+    // ==================================================
+    // REVEAL AND HIDE CREDENTIALS
+    // ==================================================
+
+    tbody.addEventListener("click", async event => {
+
+        const button = event.target.closest(
+
+            "[data-reveal]"
+
+        );
+
+
+        if (!button || button.disabled) {
+
+            return;
+
+        }
+
+
+        const row = button.closest("tr");
+
+        const roomCell = row.querySelector(
+            "[data-room-id]"
+        );
+
+        const passwordCell = row.querySelector(
+            "[data-room-password]"
+        );
+
+
+        function hideCredentials() {
+
+            roomCell.textContent = "Hidden";
+
+            passwordCell.textContent = "••••••";
+
+            button.textContent = "Reveal";
+
+            button.dataset.visible = "false";
+
+        }
+
+
+        if (button.dataset.visible === "true") {
+
+            clearTimeout(button.hideTimer);
+
+            hideCredentials();
+
+            return;
+
+        }
+
+
+        button.disabled = true;
+
+        button.textContent = "Loading…";
+
+
+        try {
+
+            const matchId = button.dataset.reveal;
+
+
+            const credentials = await getJSON(
+
+                `/api/v1/me/room-credentials/${encodeURIComponent(matchId)}`
+
+            );
+
+
+            roomCell.textContent = credentials.room_id;
+
+            passwordCell.textContent = credentials.password;
+
+
+            button.textContent = "Hide";
+
+            button.dataset.visible = "true";
+
+
+            // Automatically hide after 30 seconds
+
+            clearTimeout(button.hideTimer);
+
+            button.hideTimer = setTimeout(
+
+                hideCredentials,
+
+                30000
+
+            );
+
+
+        } catch (error) {
+
+            hideCredentials();
+
+            showError(error.message);
+
+
+        } finally {
+
+            button.disabled = false;
+
+        }
+
+    });
+
+
+    // Scroll to the selected match
+
+    const selectedMatch = new URLSearchParams(
+
+        window.location.search
+
+    ).get("match");
+
+
+    if (selectedMatch) {
+
+        const row = [...tbody.rows].find(
+
+            item =>
+
+                item.dataset.credentialMatch === selectedMatch
+
+        );
+
+
+        row?.scrollIntoView({
+
+            behavior: "smooth",
+
+            block: "center"
+
+        });
+
+    }
+
+}
+
+
+// ======================================================
+// INITIALIZE ADMIN ROOM PAGE
+// ======================================================
+
+if (
+
+    document.body.dataset.role === "admin" &&
+
+    document.body.dataset.page === "rooms"
+
+) {
+
+    initializeAdminRooms().catch(
+
+        error => showError(error.message)
+
+    );
+
+}
+
+
+// ======================================================
+// INITIALIZE PLAYER CREDENTIALS PAGE
+// ======================================================
+
+if (
+
+    document.body.dataset.role === "player" &&
+
+    document.body.dataset.page === "credentials"
+
+) {
+
+    initializePlayerCredentials().catch(
+
+        error => showError(error.message)
+
+    );
+
+}
+
+// ======================================================
+// COMMON POST AND PUT API HELPER
+// ======================================================
+
+async function saveJSON(url, method, body) {
+
+    // Get CSRF token
+
+    const token = await getJSON("/auth/csrf");
+
+    if (!token.csrf_token) {
+
+        throw new Error("Please sign in again.");
+
+    }
+
+
+    const response = await fetch(url, {
+
+        method: method,
+
+        credentials: "same-origin",
+
+        headers: {
+
+            "Content-Type": "application/json",
+
+            "X-CSRF-Token": token.csrf_token
+
+        },
+
+        body: JSON.stringify(body)
+
+    });
+
+
+    const data = await response.json().catch(
+        () => null
+    );
+
+
+    if (response.status === 401) {
+
+        window.location.replace("/login");
+
+        throw new Error("Session expired.");
+
+    }
+
+
+    if (!response.ok || !data) {
+
+        const detail = data?.detail;
+
+        throw new Error(
+
+            Array.isArray(detail)
+
+                ? detail.map(item => item.msg).join(" ")
+
+                : detail || "Request failed. Refresh before retrying."
+
+        );
+
+    }
+
+
+    return data;
+
+}
+
+
+// ======================================================
+// ADMIN MATCH RESULTS
+// ======================================================
+
+async function initializeAdminResults() {
+
+    const tournamentSelect = $("#tournament-select");
+
+    const matchSelect = $("#match-select");
+
+    const editor = $("#result-editor");
+
+    const actions = $("#result-actions");
+
+    const publishButton = $("#publish-results");
+
+    const extractForm = $("#extract-form");
+
+
+    const params = new URLSearchParams(
+        window.location.search
+    );
+
+
+    let currentData = null;
+
+    let requestVersion = 0;
+
+    let saving = false;
+
+    let requiredSelections = 0;
+
+
+    // ==================================================
+    // QUALIFICATION STATUS CONTAINER
+    // ==================================================
+
+    const qualificationBox = document.createElement(
+        "section"
+    );
+
+    qualificationBox.className = "panel";
+
+    qualificationBox.hidden = true;
+
+
+    editor.closest(".panel").after(
+        qualificationBox
+    );
+
+
+    actions.hidden = true;
+
+
+    // ==================================================
+    // DISABLE SCREENSHOT EXTRACTION
+    // ==================================================
+
+    if (extractForm) {
+
+        extractForm.onsubmit = event => {
+
+            event.preventDefault();
+
+        };
+
+
+        extractForm.querySelectorAll(
+
+            "input, button"
+
+        ).forEach(element => {
+
+            element.disabled = true;
+
+        });
+
+
+        extractForm.querySelector(
+            ".form-status"
+        ).textContent =
+
+            "AI extraction coming soon. Enter scores manually below.";
+
+    }
+
+
+    // ==================================================
+    // RESET RESULT EDITOR
+    // ==================================================
+
+    function resetEditor() {
+
+        currentData = null;
+
+        qualificationBox.hidden = true;
+
+        qualificationBox.replaceChildren();
+
+        actions.hidden = true;
+
+        $("#page-error").hidden = true;
+
+        editor.textContent = "Loading…";
+
+        return ++requestVersion;
+
+    }
+
+
+    // ==================================================
+    // DISPLAY AUTOMATIC QUALIFICATION
+    // ==================================================
+
+    function displayQualification(data) {
+
+        const messages = {
+
+            waiting:
+                "Waiting for all matches in this round.",
+
+            completed:
+                "Round qualification already completed.",
+
+            cancelled:
+                "This round has been cancelled.",
+
+            unavailable:
+                "Tournament unavailable.",
+
+            no_next_round:
+                "All matches completed. No next round configured.",
+
+            missing_scores:
+                "Some match results are missing or unverified.",
+
+            check_next_round:
+                "Check the next round groups, matches and capacity.",
+
+            too_few_squads:
+                "Too few eligible squads for the next round groups.",
+
+            no_eligible_squads:
+                "No eligible squads participated."
+
+        };
+
+
+        let html = `
+
+            <div class="panel-head">
+
+                <div>
+
+                    <h2>
+                        Round qualification
+                    </h2>
+
+                </div>
+
+            </div>
+
+        `;
+
+
+        requiredSelections = 0;
+
+
+        // ==============================================
+        // SUCCESSFULLY QUALIFIED
+        // ==============================================
+
+        if (data?.state === "advanced") {
+
+            html += `
+
+                <div class="stats">
+
+                    <section class="stat">
+
+                        <span>
+                            Qualified squads
+                        </span>
+
+                        <strong>
+
+                            ${esc(data.qualified)}
+
+                        </strong>
+
+                    </section>
+
+
+                    <section class="stat">
+
+                        <span>
+                            Next round
+                        </span>
+
+                        <strong>
+
+                            ${esc(data.round)}
+
+                        </strong>
+
+                    </section>
+
+
+                    <section class="stat">
+
+                        <span>
+                            Match assignments
+                        </span>
+
+                        <strong>
+
+                            ${esc(data.assignments)}
+
+                        </strong>
+
+                    </section>
+
+                </div>
+
+
+                <p>
+
+                    <span class="badge confirmed">
+
+                        Qualification completed
+
+                    </span>
+
+                </p>
+
+
+                <p>
+
+                    ${esc(data.qualified)} squads have
+                    automatically advanced to
+
+                    <strong>
+
+                        ${esc(data.round)}
+
+                    </strong>.
+
+                </p>
+
+            `;
+
+        }
+
+
+        // ==============================================
+        // QUALIFICATION TIE
+        // ==============================================
+
+        else if (
+
+            data?.state === "tie" &&
+
+            data.squads?.length
+
+        ) {
+
+            requiredSelections = data.choose;
+
+
+            html += `
+
+                <h3>
+
+                    Qualification tie detected
+
+                </h3>
+
+                <p>
+
+                    ${esc(data.squads.length)}
+                    squads have identical ranking scores.
+
+                </p>
+
+                <p>
+
+                    Select exactly
+
+                    <strong>
+
+                        ${esc(requiredSelections)}
+
+                    </strong>
+
+                    squad(s) after resolving the tie.
+
+                </p>
+
+
+                <div class="checkbox-grid">
+
+                    ${data.squads.map(squad => `
+
+                        <label class="check">
+
+                            <input
+                                type="checkbox"
+                                name="qualification-team"
+                                value="${esc(squad.team_id)}"
+                            >
+
+                            ${esc(squad.team_name)}
+
+                            (#${esc(squad.team_id)})
+
+                        </label>
+
+                    `).join("")}
+
+                </div>
+
+
+                <div class="form-actions">
+
+                    <button
+                        type="button"
+                        class="btn primary"
+                        data-check
+                    >
+
+                        Confirm qualification
+
+                    </button>
+
+                </div>
+
+            `;
+
+        }
+
+
+        // ==============================================
+        // WAITING OR OTHER QUALIFICATION STATES
+        // ==============================================
+
+        else {
+
+            html += `
+
+                <p class="muted">
+
+                    ${esc(
+
+                        messages[data?.state] ||
+
+                        "Check whether squads can advance."
+
+                    )}
+
+                </p>
+
+            `;
+
+
+            if (
+
+                !["completed", "cancelled"].includes(
+                    data?.state
+                )
+
+            ) {
+
+                html += `
+
+                    <button
+                        type="button"
+                        class="btn secondary"
+                        data-check
+                    >
+
+                        Check qualification
+
+                    </button>
+
+                `;
+
+            }
+
+        }
+
+
+        // ==============================================
+        // QUALIFICATION NAVIGATION
+        // ==============================================
+
+        qualificationBox.innerHTML = html + `
+
+            <div class="form-actions">
+
+                <a
+                    class="btn secondary"
+                    href="admin-rounds.html?tournament=${encodeURIComponent(tournamentSelect.value)}"
+                >
+
+                    View rounds
+
+                </a>
+
+
+                <a
+                    class="btn secondary"
+                    href="admin-leaderboard.html?tournament=${encodeURIComponent(tournamentSelect.value)}"
+                >
+
+                    View leaderboard
+
+                </a>
+
+            </div>
+
+        `;
+
+
+        qualificationBox.hidden = false;
+
+    }
+
+
+    // ==================================================
+    // AUTOMATIC SCORE CALCULATION
+    // ==================================================
+
+    function calculateScore(row) {
+
+        const field = name => {
+
+            return row.querySelector(
+
+                `[name="${name}"]`
+
+            );
+
+        };
+
+
+        const attendance = field("attendance").value;
+
+        const present = attendance === "present";
+
+
+        // Disable scores for absent and disqualified squads
+
+        for (const name of [
+
+            "placement",
+
+            "kills",
+
+            "penalty"
+
+        ]) {
+
+            field(name).disabled = !present;
+
+
+            if (!present) {
+
+                field(name).value =
+
+                    name === "placement" ? "" : "0";
+
+            }
+
+        }
+
+
+        // Get entered values
+
+        const placement = present
+
+            ? field("placement").valueAsNumber
+
+            : null;
+
+
+        const kills = field("kills").valueAsNumber;
+
+        const penalty = field("penalty").valueAsNumber;
+
+
+        // Calculate placement points
+
+        const placementPoints =
+
+            currentData.scoring.placement_points[placement] ?? 0;
+
+
+        // Calculate kill points
+
+        const killPoints =
+
+            kills * currentData.scoring.points_per_kill;
+
+
+        // Calculate total points
+
+        const totalPoints =
+
+            placementPoints +
+
+            killPoints -
+
+            penalty;
+
+
+        // Display calculated points
+
+        row.querySelector(
+
+            "[data-placement-points]"
+
+        ).textContent = placementPoints;
+
+
+        row.querySelector(
+
+            "[data-kill-points]"
+
+        ).textContent = Number.isFinite(killPoints)
+
+            ? killPoints : "—";
+
+
+        row.querySelector(
+
+            "[data-total]"
+
+        ).textContent = Number.isFinite(totalPoints)
+
+            ? totalPoints : "—";
+
+
+        // Return result data for backend
+
+        return {
+
+            match_team_id: Number(
+                row.dataset.id
+            ),
+
+            attendance: attendance,
+
+            placement: placement,
+
+            kills: kills,
+
+            penalty: penalty
+
+        };
+
+    }
+
+
+    // ==================================================
+    // RENDER MATCH RESULT EDITOR
+    // ==================================================
+
+    function renderResults() {
+
+        const match = currentData.match;
+
+        const squads = currentData.squads;
+
+
+        const locked =
+
+            currentData.published ||
+
+            ["completed", "cancelled"].includes(
+                match.status
+            ) ||
+
+            ["completed", "cancelled"].includes(
+                match.round_status
+            ) ||
+
+            !["open", "closed", "ongoing"].includes(
+                match.tournament_status
+            );
+
+
+        editor.classList.remove("empty");
+
+
+        // Generate numeric input
+
+        const numberInput = (
+
+            name,
+
+            value,
+
+            minimum,
+
+            maximum
+
+        ) => `
+
+            <input
+                type="number"
+                name="${name}"
+                aria-label="${name}"
+                value="${esc(value)}"
+                min="${minimum}"
+                max="${maximum}"
+                step="1"
+                required
+                style="width:85px"
+            >
+
+        `;
+
+
+        // ==============================================
+        // GENERATE SQUAD ROWS
+        // ==============================================
+
+        const rows = squads.map(squad => {
+
+            const attendance =
+
+                squad.attendance === "expected"
+
+                    ? "present"
+
+                    : squad.attendance;
+
+
+            return `
+
+                <tr data-id="${esc(squad.id)}">
+
+                    <td>
+
+                        <strong>
+
+                            ${esc(squad.slot)}
+
+                        </strong>
+
+                    </td>
+
+
+                    <td>
+
+                        <strong>
+
+                            ${esc(squad.team_name)}
+
+                        </strong>
+
+                    </td>
+
+
+                    <td>
+
+                        <select
+                            name="attendance"
+                            aria-label="Attendance"
+                        >
+
+                            <option
+                                value="present"
+                                ${attendance === "present"
+                                    ? "selected" : ""}
+                            >
+
+                                Present
+
+                            </option>
+
+
+                            <option
+                                value="absent"
+                                ${attendance === "absent"
+                                    ? "selected" : ""}
+                            >
+
+                                Absent
+
+                            </option>
+
+
+                            <option
+                                value="disqualified"
+                                ${attendance === "disqualified"
+                                    ? "selected" : ""}
+                            >
+
+                                Disqualified
+
+                            </option>
+
+                        </select>
+
+                    </td>
+
+
+                    <td>
+
+                        ${numberInput(
+
+                            "placement",
+
+                            squad.placement ?? "",
+
+                            1,
+
+                            match.max_teams
+
+                        )}
+
+                    </td>
+
+
+                    <td>
+
+                        ${numberInput(
+
+                            "kills",
+
+                            squad.kills ?? 0,
+
+                            0,
+
+                            1000
+
+                        )}
+
+                    </td>
+
+
+                    <td data-placement-points>
+
+                        ${esc(squad.placement_points ?? 0)}
+
+                    </td>
+
+
+                    <td data-kill-points>
+
+                        ${esc(squad.kill_points ?? 0)}
+
+                    </td>
+
+
+                    <td>
+
+                        ${numberInput(
+
+                            "penalty",
+
+                            squad.penalty ?? 0,
+
+                            0,
+
+                            10000
+
+                        )}
+
+                    </td>
+
+
+                    <td>
+
+                        <strong data-total>
+
+                            ${esc(squad.total ?? 0)}
+
+                        </strong>
+
+                    </td>
+
+                </tr>
+
+            `;
+
+        }).join("");
+
+
+
+        // ==============================================
+        // DISPLAY MATCH DETAILS AND SCORES
+        // ==============================================
+
+        editor.innerHTML = `
+
+            <div class="panel-head">
+
+                <div>
+
+                    <h3>
+
+                        ${esc(match.tournament_name)}
+
+                    </h3>
+
+                    <p>
+
+                        ${esc(match.round_name)}
+
+                        · ${esc(match.group_name)}
+
+                        · Match ${esc(match.match_number)}
+
+                    </p>
+
+                    <p>
+
+                        ${esc(match.map_name)}
+
+                        · ${esc(when(match.scheduled_at))} IST
+
+                    </p>
+
+                </div>
+
+
+                <span class="badge">
+
+                    ${
+
+                        currentData.published
+
+                        ? "Published"
+
+                        : esc(match.status)
+
+                    }
+
+                </span>
+
+            </div>
+
+
+            <!-- Scoring configuration -->
+
+            <p class="muted">
+
+                Placement points:
+
+                ${esc(
+
+                    Object.values(
+
+                        currentData.scoring.placement_points
+
+                    ).join(", ")
+
+                )}
+
+                · Points per kill:
+
+                ${esc(
+
+                    currentData.scoring.points_per_kill
+
+                )}
+
+            </p>
+
+
+            <!-- Score editor -->
+
+            <div class="table-wrap">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th>Slot</th>
+
+                            <th>Squad</th>
+
+                            <th>Attendance</th>
+
+                            <th>Placement</th>
+
+                            <th>Kills</th>
+
+                            <th>Placement points</th>
+
+                            <th>Kill points</th>
+
+                            <th>Penalty</th>
+
+                            <th>Total points</th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody>
+
+                        ${
+
+                            rows ||
+
+                            `
+
+                                <tr>
+
+                                    <td
+                                        colspan="9"
+                                        class="empty"
+                                    >
+
+                                        No squads assigned to this match.
+
+                                    </td>
+
+                                </tr>
+
+                            `
+
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        `;
+
+
+        // ==============================================
+        // LOCK PUBLISHED RESULTS
+        // ==============================================
+
+        if (locked) {
+
+            editor.querySelectorAll(
+
+                "input, select"
+
+            ).forEach(element => {
+
+                element.disabled = true;
+
+            });
+
+        } else {
+
+            editor.querySelectorAll(
+
+                "tr[data-id]"
+
+            ).forEach(calculateScore);
+
+        }
+
+
+        actions.hidden = locked || !rows;
+
+        publishButton.disabled = locked || !rows;
+
+
+        if (currentData.published) {
+
+            displayQualification();
+
+        }
+
+    }
+
+
+    // ==================================================
+    // LOAD SELECTED MATCH RESULTS
+    // ==================================================
+
+    async function loadResults() {
+
+        const version = resetEditor();
+
+
+        if (!matchSelect.value) {
+
+            editor.textContent = "No matches available.";
+
+            return;
+
+        }
+
+
+        try {
+
+            const data = await getJSON(
+
+                `/api/v1/matches/${encodeURIComponent(matchSelect.value)}/results`
+
+            );
+
+
+            // Ignore outdated API response
+
+            if (version !== requestVersion) {
+
+                return;
+
+            }
+
+
+            currentData = data;
+
+            renderResults();
+
+
+        } catch (error) {
+
+            if (version === requestVersion) {
+
+                editor.textContent =
+
+                    "Unable to load match results.";
+
+                showError(error.message);
+
+            }
+
+        }
+
+    }
+
+
+    // ==================================================
+    // LOAD ROUNDS, GROUPS AND MATCHES
+    // ==================================================
+
+    async function loadMatches(preferredMatch = null) {
+
+        const version = resetEditor();
+
+        matchSelect.replaceChildren();
+
+        matchSelect.disabled = true;
+
+
+        if (!tournamentSelect.value) {
+
+            editor.textContent = "Select a tournament.";
+
+            return;
+
+        }
+
+
+        try {
+
+            const data = await getJSON(
+
+                `/api/v1/tournaments/${encodeURIComponent(tournamentSelect.value)}/rounds`
+
+            );
+
+
+            if (version !== requestVersion) {
+
+                return;
+
+            }
+
+
+            for (const round of data.rounds) {
+
+                for (const group of round.groups) {
+
+                    for (const match of group.matches) {
+
+                        const label =
+
+                            `${round.name} · ` +
+
+                            `${group.name} · ` +
+
+                            `Match ${match.number} · ` +
+
+                            `${match.map} · ` +
+
+                            `${match.status}`;
+
+
+                        matchSelect.add(
+
+                            new Option(
+
+                                label,
+
+                                match.id
+
+                            )
+
+                        );
+
+                    }
+
+                }
+
+            }
+
+
+            // Select match from URL
+
+            if (
+
+                [...matchSelect.options].some(
+
+                    option => option.value === preferredMatch
+
+                )
+
+            ) {
+
+                matchSelect.value = preferredMatch;
+
+            }
+
+
+            matchSelect.disabled =
+
+                !matchSelect.options.length;
+
+
+            await loadResults();
+
+
+        } catch (error) {
+
+            if (version === requestVersion) {
+
+                editor.textContent = "Unable to load matches.";
+
+                showError(error.message);
+
+            }
+
+        }
+
+    }
+
+
+    // ==================================================
+    // PUBLISH RESULTS OR PROCESS QUALIFICATION
+    // ==================================================
+
+    async function submitResults(retryQualification = false) {
+
+        if (
+
+            saving ||
+
+            !currentData ||
+
+            String(currentData.match.match_id) !== matchSelect.value
+
+        ) {
+
+            return;
+
+        }
+
+
+        $("#page-error").hidden = true;
+
+
+        let body;
+
+
+        // ==============================================
+        // MANUAL QUALIFICATION AND TIE RESOLUTION
+        // ==============================================
+
+        if (retryQualification) {
+
+            const selectedIds = [
+
+                ...qualificationBox.querySelectorAll(
+
+                    "input:checked"
+
+                )
+
+            ].map(input => Number(input.value));
+
+
+            if (selectedIds.length !== requiredSelections) {
+
+                showError(
+
+                    `Select exactly ${requiredSelections} squad(s).`
+
+                );
+
+                return;
+
+            }
+
+
+            if (!window.confirm(
+
+                "Process qualification now? Eligible squads may advance."
+
+            )) {
+
+                return;
+
+            }
+
+
+            body = {
+
+                selected_team_ids: selectedIds
+
+            };
+
+        }
+
+
+        // ==============================================
+        // PUBLISH MATCH RESULTS
+        // ==============================================
+
+        else {
+
+            if (
+
+                publishButton.disabled ||
+
+                currentData.published
+
+            ) {
+
+                return;
+
+            }
+
+
+            // Validate all enabled inputs
+
+            for (const input of editor.querySelectorAll(
+
+                "input:enabled"
+
+            )) {
+
+                if (!input.reportValidity()) {
+
+                    return;
+
+                }
+
+            }
+
+
+            // Collect all squad results
+
+            const results = [
+
+                ...editor.querySelectorAll(
+
+                    "tr[data-id]"
+
+                )
+
+            ].map(calculateScore);
+
+
+            // Get participating squad placements
+
+            const placements = results
+
+                .filter(
+
+                    item => item.attendance === "present"
+
+                )
+
+                .map(
+
+                    item => item.placement
+
+                )
+
+                .sort(
+
+                    (a, b) => a - b
+
+                );
+
+
+            // Validate duplicate and missing placements
+
+            if (
+
+                !placements.length ||
+
+                placements.some(
+
+                    (position, index) =>
+
+                        position !== index + 1
+
+                )
+
+            ) {
+
+                showError(
+
+                    "Present squads need unique consecutive " +
+
+                    "placements starting from 1."
+
+                );
+
+                return;
+
+            }
+
+
+            // Confirm final publication
+
+            if (!window.confirm(
+
+                "Publish and lock these scores? " +
+
+                "Eligible squads may automatically advance."
+
+            )) {
+
+                return;
+
+            }
+
+
+            body = {
+
+                results: results
+
+            };
+
+        }
+
+
+        // ==============================================
+        // PREVENT DUPLICATE SUBMISSION
+        // ==============================================
+
+        saving = true;
+
+        tournamentSelect.disabled = true;
+
+        matchSelect.disabled = true;
+
+        editor.inert = true;
+
+        qualificationBox.inert = true;
+
+        publishButton.disabled = true;
+
+
+        publishButton.textContent =
+
+            retryQualification
+
+                ? "Processing qualification…"
+
+                : "Publishing results…";
+
+
+        try {
+
+            const matchId = encodeURIComponent(
+
+                matchSelect.value
+
+            );
+
+
+            const endpoint = retryQualification
+
+                ? "qualify"
+
+                : "results";
+
+
+            const method = retryQualification
+
+                ? "POST"
+
+                : "PUT";
+
+
+            const url =
+
+                `/api/v1/matches/${matchId}/${endpoint}`;
+
+
+            // Send results to FastAPI
+
+            const result = await saveJSON(
+
+                url,
+
+                method,
+
+                body
+
+            );
+
+
+            // Reload verified scores
+
+            if (!retryQualification) {
+
+                await loadResults();
+
+            }
+
+
+            // Display qualification status
+
+            displayQualification(
+
+                result.qualification
+
+            );
+
+
+        } catch (error) {
+
+            showError(error.message);
+
+
+        } finally {
+
+            saving = false;
+
+            tournamentSelect.disabled = false;
+
+            matchSelect.disabled = false;
+
+            editor.inert = false;
+
+            qualificationBox.inert = false;
+
+
+            publishButton.disabled = actions.hidden;
+
+
+            publishButton.textContent =
+
+                "Publish verified results";
+
+        }
+
+    }
+
+
+    // ==================================================
+    // LIVE POINT CALCULATION
+    // ==================================================
+
+    function handleScoreChange(event) {
+
+        const row = event.target.closest(
+
+            "tr[data-id]"
+
+        );
+
+
+        if (
+
+            row &&
+
+            currentData &&
+
+            !currentData.published
+
+        ) {
+
+            calculateScore(row);
+
+        }
+
+    }
+
+
+    editor.addEventListener(
+
+        "input",
+
+        handleScoreChange
+
+    );
+
+
+    editor.addEventListener(
+
+        "change",
+
+        handleScoreChange
+
+    );
+
+
+    // ==================================================
+    // PUBLISH BUTTON
+    // ==================================================
+
+    publishButton.onclick = () => {
+
+        submitResults(false);
+
+    };
+
+
+    // ==================================================
+    // QUALIFICATION BUTTON
+    // ==================================================
+
+    qualificationBox.onclick = event => {
+
+        if (event.target.closest("[data-check]")) {
+
+            submitResults(true);
+
+        }
+
+    };
+
+
+    // ==================================================
+    // TOURNAMENT AND MATCH CHANGE EVENTS
+    // ==================================================
+
+    tournamentSelect.onchange = () => {
+
+        loadMatches(null);
+
+    };
+
+
+    matchSelect.onchange = loadResults;
+
+
+    // ==================================================
+    // FETCH TOURNAMENT DROPDOWN
+    // ==================================================
+
+    const tournaments = await getJSON(
+
+        "/api/v1/tournaments/management/options"
+
+    );
+
+
+    tournamentSelect.replaceChildren();
+
+
+    if (!tournaments.length) {
+
+        tournamentSelect.add(
+
+            new Option(
+
+                "No tournaments available",
+
+                ""
+
+            )
+
+        );
+
+
+        editor.textContent =
+
+            "No tournaments available.";
+
+        return;
+
+    }
+
+
+    for (const tournament of tournaments) {
+
+        tournamentSelect.add(
+
+            new Option(
+
+                `${tournament.name} · #${tournament.id}`,
+
+                tournament.id
+
+            )
+
+        );
+
+    }
+
+
+    // Select tournament from URL parameters
+
+    const preferredTournament = params.get(
+
+        "tournament"
+
+    );
+
+
+    if (
+
+        tournaments.some(
+
+            tournament =>
+
+                String(tournament.id) === preferredTournament
+
+        )
+
+    ) {
+
+        tournamentSelect.value = preferredTournament;
+
+    }
+
+
+    // Load selected tournament matches
+
+    await loadMatches(
+
+        params.get("match")
+
+    );
+
+}
+
+
+// ======================================================
+// ADMIN AND PLAYER LEADERBOARD
+// ======================================================
+
+async function initializeLeaderboard() {
+
+    const tournamentSelect = $("#tournament-select");
+
+    const roundSelect = $("#round-select");
+
+    const tbody = $("#rankings");
+
+
+    // ==================================================
+    // FETCH VERIFIED RANKINGS
+    // ==================================================
+
+    const data = await getJSON(
+
+        "/api/v1/rankings"
+
+    );
+
+
+    const tournaments = new Map();
+
+
+    for (const item of data) {
+
+        tournaments.set(
+
+            String(item.tournament_id),
+
+            item.tournament_name
+
+        );
+
+    }
+
+
+    tournamentSelect.replaceChildren();
+
+
+    // ==================================================
+    // NO PUBLISHED RESULTS
+    // ==================================================
+
+    if (!data.length) {
+
+        tournamentSelect.add(
+
+            new Option(
+
+                "No published tournaments",
+
+                ""
+
+            )
+
+        );
+
+
+        roundSelect.replaceChildren(
+
+            new Option(
+
+                "All rounds",
+
+                ""
+
+            )
+
+        );
+
+
+        tbody.innerHTML = `
+
+            <tr>
+
+                <td colspan="7" class="empty">
+
+                    No published results available.
+
+                </td>
+
+            </tr>
+
+        `;
+
+        return;
+
+    }
+
+
+    // ==================================================
+    // POPULATE TOURNAMENT OPTIONS
+    // ==================================================
+
+    for (const [id, name] of tournaments) {
+
+        tournamentSelect.add(
+
+            new Option(
+
+                `${name} · #${id}`,
+
+                id
+
+            )
+
+        );
+
+    }
+
+
+    // Restore selected tournament
+
+    const preferredTournament = new URLSearchParams(
+
+        window.location.search
+
+    ).get("tournament");
+
+
+    if (tournaments.has(preferredTournament)) {
+
+        tournamentSelect.value = preferredTournament;
+
+    }
+
+
+    // ==================================================
+    // SELECT CURRENT TOURNAMENT RESULTS
+    // ==================================================
+
+    function getSelectedResults() {
+
+        return data.filter(
+
+            item =>
+
+                String(item.tournament_id) ===
+
+                tournamentSelect.value
+
+        );
+
+    }
+
+
+    // ==================================================
+    // DISPLAY LEADERBOARD
+    // ==================================================
+
+    function renderRankings() {
+
+        const rankings = getSelectedResults().filter(
+
+            item =>
+
+                String(item.round_id ?? "") ===
+
+                roundSelect.value
+
+        );
+
+
+        if (!rankings.length) {
+
+            tbody.innerHTML = `
+
+                <tr>
+
+                    <td colspan="7" class="empty">
+
+                        No published scores.
+
+                    </td>
+
+                </tr>
+
+            `;
+
+            return;
+
+        }
+
+
+        tbody.innerHTML = rankings.map(item => `
+
+            <tr>
+
+                <td>
+
+                    <strong>
+
+                        #${esc(item.position)}
+
+                    </strong>
+
+                </td>
+
+
+                <td>
+
+                    <strong>
+
+                        ${esc(item.team_name)}
+
+                    </strong>
+
+                </td>
+
+
+                <td>
+
+                    ${esc(item.matches)}
+
+                </td>
+
+
+                <td>
+
+                    ${esc(item.wins)}
+
+                </td>
+
+
+                <td>
+
+                    ${esc(item.kills)}
+
+                </td>
+
+
+                <td>
+
+                    ${esc(item.points)}
+
+                </td>
+
+
+                <td>
+
+                    <strong>
+
+                        ${esc(item.total)}
+
+                    </strong>
+
+                </td>
+
+            </tr>
+
+        `).join("");
+
+    }
+
+
+    // ==================================================
+    // POPULATE ROUND DROPDOWN
+    // ==================================================
+
+    function loadRoundOptions() {
+
+        roundSelect.replaceChildren(
+
+            new Option(
+
+                "All rounds",
+
+                ""
+
+            )
+
+        );
+
+
+        const rounds = new Map();
+
+
+        for (const item of getSelectedResults()) {
+
+            if (item.round_id !== null) {
+
+                rounds.set(
+
+                    item.round_id,
+
+                    `Round ${item.round_number} · ${item.round_name}`
+
+                );
+
+            }
+
+        }
+
+
+        for (const [id, name] of rounds) {
+
+            roundSelect.add(
+
+                new Option(
+
+                    name,
+
+                    id
+
+                )
+
+            );
+
+        }
+
+
+        renderRankings();
+
+    }
+
+
+    // ==================================================
+    // DROPDOWN EVENTS
+    // ==================================================
+
+    tournamentSelect.onchange = loadRoundOptions;
+
+    roundSelect.onchange = renderRankings;
+
+
+    // Initialize leaderboard
+
+    loadRoundOptions();
+
+}
+
+
+// ======================================================
+// INITIALIZE ADMIN RESULTS PAGE
+// ======================================================
+
+if (
+
+    document.body.dataset.role === "admin" &&
+
+    document.body.dataset.page === "results"
+
+) {
+
+    initializeAdminResults().catch(
+
+        error => showError(error.message)
+
+    );
+
+}
+
+
+// ======================================================
+// INITIALIZE ADMIN AND PLAYER LEADERBOARD
+// ======================================================
+
+if (
+
+    (
+
+        document.body.dataset.role === "admin" &&
+
+        document.body.dataset.page === "leaderboard"
+
+    )
+
+    ||
+
+    (
+
+        document.body.dataset.role === "player" &&
+
+        document.body.dataset.page === "rankings"
+
+    )
+
+) {
+
+    initializeLeaderboard().catch(
+
+        error => showError(error.message)
+
+    );
+
+}

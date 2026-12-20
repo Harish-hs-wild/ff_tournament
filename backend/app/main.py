@@ -28,7 +28,9 @@ from app.routers import (
     tournament,
     player_scrims,
     player_team,
-    admin_dashboard
+    admin_dashboard,
+    rooms,
+    result
 )
 
 from app.utils.security import (
@@ -105,6 +107,13 @@ app.include_router(player_scrims.router)
 # Player team management
 
 app.include_router(player_team.router)
+
+#rooms id for admins
+
+app.include_router(rooms.router)
+
+
+app.include_router(result.router)
 
 # Public homepage
 

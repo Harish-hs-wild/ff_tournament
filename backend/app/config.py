@@ -30,3 +30,46 @@ if len(SESSION_SECRET) < 32:
 ROOM_ENCRYPTION_KEY = os.environ[
     "ROOM_ENCRYPTION_KEY"
 ]
+
+# ======================================================
+# GMAIL SMTP CONFIGURATION
+# ======================================================
+
+SMTP_HOST = os.getenv(
+    "SMTP_HOST",
+    "smtp.gmail.com"
+)
+
+SMTP_PORT = int(
+    os.getenv("SMTP_PORT", "465")
+)
+
+SMTP_EMAIL = os.getenv(
+    "SMTP_EMAIL",
+    ""
+).strip()
+
+SMTP_PASSWORD = os.getenv(
+    "SMTP_PASSWORD",
+    ""
+).replace(" ", "")
+
+APP_NAME = os.getenv(
+    "APP_NAME",
+    "ArenaAI"
+)
+
+APP_BASE_URL = os.getenv(
+    "APP_BASE_URL",
+    ""
+).strip().rstrip("/")
+
+EMAIL_POLL_SECONDS = max(
+    1,
+    int(os.getenv("EMAIL_POLL_SECONDS", "5"))
+)
+
+EMAIL_MAX_ATTEMPTS = max(
+    1,
+    int(os.getenv("EMAIL_MAX_ATTEMPTS", "5"))
+)

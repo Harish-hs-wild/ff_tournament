@@ -77,3 +77,17 @@ EMAIL_MAX_ATTEMPTS = max(
 # Google Authentication
 
 GOOGLE_CLIENT_ID = os.environ["GOOGLE_CLIENT_ID"]
+
+# ======================================================
+# GEMINI AI CONFIGURATION
+# ======================================================
+
+GEMINI_API_KEY = os.getenv(
+    "GEMINI_API_KEY",
+    ""
+).strip()
+
+GEMINI_MODEL = os.getenv(
+    "GEMINI_MODEL",
+    "gemini-3.1-flash-lite"
+).strip()

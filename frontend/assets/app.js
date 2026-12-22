@@ -8828,3 +8828,1754 @@ if (
         });
 
 }
+
+// ======================================================
+// ADMIN ANALYTICS DASHBOARD
+// ======================================================
+
+async function initializeAnalytics() {
+
+    // ==================================================
+    // PAGE ELEMENTS
+    // ==================================================
+
+    const form = $("#analytics-form");
+
+    const status = form.querySelector(".form-status");
+
+    const button = form.querySelector(
+        'button[type="submit"]'
+    );
+
+    const from = form.elements.namedItem("from");
+
+    const to = form.elements.namedItem("to");
+
+    const list = $("#analytics-list");
+
+    const stats = $("#total_tournaments").closest(".stats");
+
+    const charts = [];
+
+
+    // ==================================================
+    // ALLOW OPTIONAL DATE FILTERS
+    // ==================================================
+
+    from.required = false;
+
+    to.required = false;
+
+
+    // ==================================================
+    // ALL TIME BUTTON
+    // ==================================================
+
+    button.insertAdjacentHTML(
+
+        "afterend",
+
+        `
+
+        <button
+            class="btn secondary"
+            type="button"
+            id="all-time">
+
+            All time
+
+        </button>
+
+        `
+
+    );
+
+
+    // ==================================================
+    // ADDITIONAL ANALYTICS PANELS
+    // ==================================================
+
+    stats.insertAdjacentHTML(
+
+        "afterend",
+
+        `
+
+        <div class="stats"
+             id="extra-stats">
+        </div>
+
+
+        <div id="analytics-charts"
+             style="
+                display:grid;
+                gap:16px;
+                grid-template-columns:
+                    repeat(auto-fit,minmax(min(100%,290px),1fr));
+             ">
+        </div>
+
+
+        <section class="panel">
+
+            <div class="panel-head">
+
+                <div>
+
+                    <h2>Top performing squads</h2>
+
+                    <p class="muted">
+
+                        Top 10 squads based on verified match points.
+
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <div class="table-wrap">
+
+                <table>
+
+                    <thead>
+
+                        <tr>
+
+                            <th>Rank</th>
+
+                            <th>Squad</th>
+
+                            <th>Total kills</th>
+
+                            <th>Total points</th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody id="analytics-leaders">
+
+                        <tr>
+
+                            <td colspan="4" class="empty">
+
+                                Loading rankings…
+
+                            </td>
+
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+        `
+
+    );
+
+
+    // ==================================================
+    // CREATE CHART
+    // ==================================================
+
+    function createChart(title, entries) {
+
+        const panel = document.createElement("section");
+
+        panel.className = "panel";
+
+        panel.style.minWidth = "0";
+
+
+        panel.innerHTML = `
+
+            <div class="panel-head">
+
+                <div>
+
+                    <h2>${esc(title)}</h2>
+
+                </div>
+
+            </div>
+
+        `;
+
+
+        $("#analytics-charts").append(panel);
+
+
+        // Empty chart
+
+        if (
+
+            !entries.length ||
+
+            !entries.some(([, value]) => value)
+
+        ) {
+
+            panel.insertAdjacentHTML(
+
+                "beforeend",
+
+                `
+
+                <p class="muted">
+
+                    No records available yet.
+
+                </p>
+
+                `
+
+            );
+
+            return;
+
+        }
+
+
+        // Accessible chart description
+
+        const summary = entries.map(
+
+            ([label, value]) =>
+
+                `${label} (${value})`
+
+        ).join(", ");
+
+
+        // Text fallback if Chart.js fails to load
+
+        if (!window.Chart) {
+
+            const message = document.createElement("p");
+
+            message.textContent = summary;
+
+            panel.append(message);
+
+            return;
+
+        }
+
+
+        // Chart container
+
+        const box = document.createElement("div");
+
+        box.style.position = "relative";
+
+        box.style.height = "245px";
+
+
+        const canvas = document.createElement("canvas");
+
+        canvas.setAttribute("role", "img");
+
+        canvas.setAttribute("aria-label", summary);
+
+        panel.append(box);
+
+        box.append(canvas);
+
+
+        // Generate chart
+
+        const chart = new window.Chart(canvas, {
+
+            type: "bar",
+
+            data: {
+
+                labels: entries.map(
+                    ([label]) => label
+                ),
+
+                datasets: [
+
+                    {
+
+                        label: title,
+
+                        data: entries.map(
+                            ([, value]) => value
+                        ),
+
+                        backgroundColor: "#299989",
+
+                        hoverBackgroundColor: "#176b62",
+
+                        borderRadius: 5,
+
+                        maxBarThickness: 50
+
+                    }
+
+                ]
+
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                plugins: {
+
+                    legend: {
+
+                        display: false
+
+                    },
+
+                    tooltip: {
+
+                        enabled: true
+
+                    }
+
+                },
+
+                scales: {
+
+                    x: {
+
+                        grid: {
+
+                            display: false
+
+                        }
+
+                    },
+
+                    y: {
+
+                        beginAtZero: true,
+
+                        ticks: {
+
+                            precision: 0
+
+                        }
+
+                    }
+
+                }
+
+            }
+
+        });
+
+
+        charts.push(chart);
+
+    }
+
+
+    // ==================================================
+    // RENDER DASHBOARD DATA
+    // ==================================================
+
+    function renderAnalytics(data) {
+
+        const metrics = data.metrics;
+
+
+        // ==============================================
+        // EXISTING KPI CARDS
+        // ==============================================
+
+        $("#total_tournaments").textContent =
+
+            metrics.total_tournaments;
+
+
+        $("#confirmed_bookings").textContent =
+
+            metrics.confirmed_bookings;
+
+
+        $("#occupancy_percent").textContent =
+
+            metrics.occupancy_percent + "%";
+
+
+        $("#completed_matches").textContent =
+
+            metrics.completed_matches;
+
+
+        // ==============================================
+        // ADDITIONAL KPI CARDS
+        // ==============================================
+
+        const openDisputes =
+
+            (data.disputes.open || 0) +
+
+            (data.disputes.under_review || 0);
+
+
+        const extraMetrics = [
+
+            [
+                "Registered squads",
+                data.teams
+            ],
+
+            [
+                "Roster players",
+                data.players
+            ],
+
+            [
+                "Tournament completion",
+                metrics.completion_percent + "%"
+            ],
+
+            [
+                "Open disputes",
+                openDisputes
+            ]
+
+        ];
+
+
+        $("#extra-stats").innerHTML = extraMetrics.map(
+
+            ([label, value]) => `
+
+                <section class="stat">
+
+                    <span>
+
+                        ${esc(label)}
+
+                    </span>
+
+                    <strong>
+
+                        ${esc(value)}
+
+                    </strong>
+
+                </section>
+
+            `
+
+        ).join("");
+
+
+        // ==============================================
+        // TOURNAMENT PERFORMANCE TABLE
+        // ==============================================
+
+        if (!data.tournaments.length) {
+
+            list.innerHTML = `
+
+                <tr>
+
+                    <td colspan="6" class="empty">
+
+                        No tournaments in this reporting period.
+
+                    </td>
+
+                </tr>
+
+            `;
+
+        }
+
+        else {
+
+            list.innerHTML = data.tournaments.map(
+
+                tournament => `
+
+                    <tr>
+
+                        <td>
+
+                            <strong>
+
+                                ${esc(tournament.name)}
+
+                            </strong>
+
+                            <br>
+
+                            <small class="muted">
+
+                                ${esc(when(tournament.start_at))}
+
+                            </small>
+
+                        </td>
+
+                        <td>
+
+                            ${esc(tournament.capacity)}
+
+                        </td>
+
+                        <td>
+
+                            ${esc(tournament.bookings)}
+
+                        </td>
+
+                        <td>
+
+                            ${esc(tournament.occupancy)}%
+
+                        </td>
+
+                        <td>
+
+                            ${esc(tournament.completed_matches)}
+
+                        </td>
+
+                        <td>
+
+                            ${esc(tournament.disputes)}
+
+                        </td>
+
+                    </tr>
+
+                `
+
+            ).join("");
+
+        }
+
+
+        // ==============================================
+        // TOP PERFORMING SQUADS
+        // ==============================================
+
+        const leaders = $("#analytics-leaders");
+
+
+        if (!data.leaders.length) {
+
+            leaders.innerHTML = `
+
+                <tr>
+
+                    <td colspan="4" class="empty">
+
+                        No verified match results yet.
+
+                    </td>
+
+                </tr>
+
+            `;
+
+        }
+
+        else {
+
+            leaders.innerHTML = data.leaders.map(
+
+                (team, index) => `
+
+                    <tr>
+
+                        <td>
+
+                            <strong>
+
+                                #${index + 1}
+
+                            </strong>
+
+                        </td>
+
+                        <td>
+
+                            ${esc(team.team_name)}
+
+                        </td>
+
+                        <td>
+
+                            ${esc(team.kills)}
+
+                        </td>
+
+                        <td>
+
+                            <strong>
+
+                                ${esc(team.points)}
+
+                            </strong>
+
+                        </td>
+
+                    </tr>
+
+                `
+
+            ).join("");
+
+        }
+
+
+        // ==============================================
+        // DESTROY PREVIOUS CHARTS
+        // ==============================================
+
+        charts.splice(0).forEach(chart => {
+
+            chart.destroy();
+
+        });
+
+
+        $("#analytics-charts").replaceChildren();
+
+
+        // ==============================================
+        // BOOKING TREND CHART
+        // ==============================================
+
+        const bookingTrend = Object.entries(
+
+            data.trend
+
+        ).sort(
+
+            ([firstDate], [secondDate]) =>
+
+                firstDate.localeCompare(secondDate)
+
+        );
+
+
+        createChart(
+
+            "Confirmed bookings by booking date",
+
+            bookingTrend
+
+        );
+
+
+        // ==============================================
+        // MOST PLAYED MAPS CHART
+        // ==============================================
+
+        const maps = Object.entries(
+
+            data.maps
+
+        ).sort(
+
+            (a, b) => b[1] - a[1]
+
+        );
+
+
+        createChart(
+
+            "Completed matches by map",
+
+            maps
+
+        );
+
+
+        // ==============================================
+        // DISPUTE STATUS CHART
+        // ==============================================
+
+        const disputeStats = [
+
+            [
+                "Pending",
+                data.disputes.open || 0
+            ],
+
+            [
+                "Under review",
+                data.disputes.under_review || 0
+            ],
+
+            [
+                "Resolved",
+                data.disputes.resolved || 0
+            ],
+
+            [
+                "Rejected",
+                data.disputes.rejected || 0
+            ]
+
+        ];
+
+
+        createChart(
+
+            "Disputes by status",
+
+            disputeStats
+
+        );
+
+    }
+
+
+    // ==================================================
+    // LOAD ANALYTICS FROM FASTAPI
+    // ==================================================
+
+    async function loadAnalytics() {
+
+        if (button.disabled) {
+
+            return;
+
+        }
+
+
+        // Validate dates
+
+        if (
+
+            from.value &&
+
+            to.value &&
+
+            from.value > to.value
+
+        ) {
+
+            status.textContent =
+
+                "From date cannot be after To date.";
+
+            return;
+
+        }
+
+
+        // Prepare API query parameters
+
+        const query = new URLSearchParams();
+
+
+        if (from.value) {
+
+            query.set("from", from.value);
+
+        }
+
+
+        if (to.value) {
+
+            query.set("to", to.value);
+
+        }
+
+
+        // Disable controls while loading
+
+        const controls = [
+
+            from,
+
+            to,
+
+            button,
+
+            $("#all-time")
+
+        ];
+
+
+        controls.forEach(control => {
+
+            control.disabled = true;
+
+        });
+
+
+        $("#page-error").hidden = true;
+
+        status.textContent = "Loading analytics…";
+
+
+        try {
+
+            const data = await getJSON(
+
+                "/api/v1/admin/analytics?" +
+
+                query.toString()
+
+            );
+
+
+            renderAnalytics(data);
+
+
+            status.textContent =
+
+                "Tournament start dates in IST. "
+
+                + "Draft and cancelled tournaments excluded.";
+
+        }
+
+        catch (error) {
+
+            showError(
+
+                error.message ||
+
+                "Unable to load analytics."
+
+            );
+
+
+            status.textContent =
+
+                "Unable to refresh report.";
+
+
+            if (!$("#extra-stats").children.length) {
+
+                list.innerHTML = `
+
+                    <tr>
+
+                        <td colspan="6" class="empty">
+
+                            Unable to load tournament data.
+
+                        </td>
+
+                    </tr>
+
+                `;
+
+
+                $("#analytics-leaders").innerHTML = `
+
+                    <tr>
+
+                        <td colspan="4" class="empty">
+
+                            Unable to load rankings.
+
+                        </td>
+
+                    </tr>
+
+                `;
+
+            }
+
+        }
+
+        finally {
+
+            controls.forEach(control => {
+
+                control.disabled = false;
+
+            });
+
+        }
+
+    }
+
+
+    // ==================================================
+    // APPLY DATE RANGE
+    // ==================================================
+
+    form.addEventListener("submit", async event => {
+
+        event.preventDefault();
+
+        await loadAnalytics();
+
+    });
+
+
+    // ==================================================
+    // RESET DATE RANGE
+    // ==================================================
+
+    $("#all-time").addEventListener("click", async () => {
+
+        from.value = "";
+
+        to.value = "";
+
+        await loadAnalytics();
+
+    });
+
+
+    // ==================================================
+    // VERIFY ADMIN SESSION
+    // ==================================================
+
+    const admin = await getJSON(
+
+        "/api/v1/auth/me"
+
+    );
+
+
+    if (admin.role !== "admin") {
+
+        throw new Error(
+
+            "Administrator access required."
+
+        );
+
+    }
+
+
+    $("#session-name").textContent =
+
+        admin.full_name || "Admin";
+
+
+    // ==================================================
+    // INITIAL LOAD
+    // ==================================================
+
+    await loadAnalytics();
+
+}
+
+
+// ======================================================
+// INITIALIZE ADMIN ANALYTICS PAGE
+// ======================================================
+
+if (
+
+    document.body.dataset.role === "admin" &&
+
+    document.body.dataset.page === "analytics"
+
+) {
+
+    initializeAnalytics().catch(error => {
+
+        showError(
+
+            error.message ||
+
+            "Unable to initialize analytics."
+
+        );
+
+    });
+
+}
+// ======================================================
+// ADMIN AI ASSISTANT
+// ======================================================
+
+async function initializeArenaAssistant() {
+
+    const form = document.querySelector(
+        "#assistant-form"
+    );
+
+    const input = document.querySelector(
+        "#assistant-question"
+    );
+
+    const chat = document.querySelector(
+        "#assistant-chat"
+    );
+
+    const tournamentSelect = document.querySelector(
+        "#assistant-tournament"
+    );
+
+    const sendButton = document.querySelector(
+        "#send-question"
+    );
+
+    const clearButton = document.querySelector(
+        "#clear-chat"
+    );
+
+    const status = form.querySelector(
+        ".form-status"
+    );
+
+    const errorBox = document.querySelector(
+        "#page-error"
+    );
+
+    const suggestions = document.querySelectorAll(
+        "[data-question]"
+    );
+
+    let csrfToken = "";
+
+    let busy = false;
+
+
+    // ==================================================
+    // DISPLAY ERROR
+    // ==================================================
+
+    function displayError(message) {
+
+        errorBox.textContent = message;
+
+        errorBox.hidden = false;
+
+    }
+
+
+    function clearError() {
+
+        errorBox.textContent = "";
+
+        errorBox.hidden = true;
+
+    }
+
+
+    // ==================================================
+    // REQUEST HELPER
+    // ==================================================
+
+    async function assistantRequest(
+        url,
+        options = {}
+    ) {
+
+        const response = await fetch(url, {
+
+            credentials: "same-origin",
+
+            cache: "no-store",
+
+            ...options
+
+        });
+
+        if (response.status === 401) {
+
+            window.location.replace("/login");
+
+            throw new Error(
+                "Please sign in again."
+            );
+
+        }
+
+        const data = await response.json().catch(
+            () => null
+        );
+
+        if (!response.ok) {
+
+            let message = "Unable to process the request.";
+
+            if (typeof data?.detail === "string") {
+
+                message = data.detail;
+
+            } else if (Array.isArray(data?.detail)) {
+
+                message = data.detail
+                    .map(item => item.msg)
+                    .join(", ");
+
+            }
+
+            if (response.status === 429) {
+
+                message =
+                    "Too many questions. Please wait a minute.";
+
+            }
+
+            throw new Error(message);
+
+        }
+
+        if (data === null) {
+
+            throw new Error(
+                "The server returned an invalid response."
+            );
+
+        }
+
+        return data;
+
+    }
+
+
+    // ==================================================
+    // ENABLE OR DISABLE CONTROLS
+    // ==================================================
+
+    function setBusy(value) {
+
+        busy = value;
+
+        sendButton.disabled = value;
+
+        tournamentSelect.disabled = value;
+
+        clearButton.disabled = value;
+
+        input.disabled = value;
+
+        suggestions.forEach(button => {
+
+            button.disabled = value;
+
+        });
+
+        sendButton.textContent = value
+            ? "Thinking…"
+            : "Ask AI";
+
+        status.textContent = value
+            ? "Retrieving tournament information…"
+            : "";
+
+    }
+
+
+    // ==================================================
+    // SCROLL CHAT
+    // ==================================================
+
+    function scrollChat() {
+
+        chat.scrollTop = chat.scrollHeight;
+
+    }
+
+
+    // ==================================================
+    // CREATE CHAT MESSAGE
+    // ==================================================
+
+    function addMessage(
+        sender,
+        message,
+        type
+    ) {
+
+        const container = document.createElement("div");
+
+        container.className =
+            "assistant-message " + type;
+
+        const title = document.createElement(
+            "strong"
+        );
+
+        title.textContent = sender;
+
+        const paragraph = document.createElement(
+            "p"
+        );
+
+        paragraph.textContent = message;
+
+        container.append(
+            title,
+            paragraph
+        );
+
+        chat.append(container);
+
+        scrollChat();
+
+        return container;
+
+    }
+
+
+    // ==================================================
+    // TABLE COLUMN NAMES
+    // ==================================================
+
+    const columnNames = {
+
+        id: "Tournament ID",
+
+        name: "Tournament",
+
+        booked: "Booked",
+
+        max_teams: "Capacity",
+
+        percent: "Occupancy",
+
+        team_id: "Team ID",
+
+        team_name: "Squad",
+
+        verified_kills: "Verified kills",
+
+        round_number: "Round",
+
+        round_name: "Round name",
+
+        group_name: "Group",
+
+        match_number: "Match",
+
+        map_name: "Map",
+
+        start_ist: "Start (IST)",
+
+        rules: "Rules",
+
+        confirmed_bookings_today: "Bookings today",
+
+        unresolved_disputes: "Unresolved disputes"
+
+    };
+
+
+    // ==================================================
+    // CREATE DATABASE RESULT TABLE
+    // ==================================================
+
+    function createResultTable(
+        container,
+        rows
+    ) {
+
+        if (!Array.isArray(rows) || !rows.length) {
+
+            return;
+
+        }
+
+        const columns = Object.keys(rows[0]);
+
+        const wrapper = document.createElement(
+            "div"
+        );
+
+        wrapper.className = "table-wrap";
+
+        const table = document.createElement(
+            "table"
+        );
+
+        const thead = document.createElement(
+            "thead"
+        );
+
+        const headerRow = document.createElement(
+            "tr"
+        );
+
+
+        // Table headings
+
+        for (const column of columns) {
+
+            const th = document.createElement(
+                "th"
+            );
+
+            th.scope = "col";
+
+            th.textContent =
+                columnNames[column] || column;
+
+            headerRow.append(th);
+
+        }
+
+        thead.append(headerRow);
+
+        table.append(thead);
+
+
+        // Table body
+
+        const tbody = document.createElement(
+            "tbody"
+        );
+
+        for (const row of rows) {
+
+            const tr = document.createElement(
+                "tr"
+            );
+
+            for (const column of columns) {
+
+                const td = document.createElement(
+                    "td"
+                );
+
+                let value = row[column];
+
+                if (value === null || value === undefined) {
+
+                    value = "—";
+
+                } else if (column === "percent") {
+
+                    value = Number(value).toFixed(2) + "%";
+
+                } else if (column === "match_number") {
+
+                    value = "Match " + value;
+
+                }
+
+                td.textContent = String(value);
+
+                tr.append(td);
+
+            }
+
+            tbody.append(tr);
+
+        }
+
+        table.append(tbody);
+
+        wrapper.append(table);
+
+        container.append(wrapper);
+
+        scrollChat();
+
+    }
+
+
+    // ==================================================
+    // LOAD TOURNAMENT LIST
+    // ==================================================
+
+    async function loadTournaments() {
+
+        const tournaments = await assistantRequest(
+
+            "/api/v1/admin/assistant/tournaments"
+
+        );
+
+        tournamentSelect.replaceChildren();
+
+        tournamentSelect.add(
+
+            new Option(
+                "All tournaments",
+                "0"
+            )
+
+        );
+
+        for (const tournament of tournaments) {
+
+            tournamentSelect.add(
+
+                new Option(
+
+                    `${tournament.name} (#${tournament.id})`,
+
+                    String(tournament.id)
+
+                )
+
+            );
+
+        }
+
+    }
+
+
+    // ==================================================
+    // LOAD CSRF TOKEN
+    // ==================================================
+
+    async function loadCsrf() {
+
+        const data = await assistantRequest(
+            "/auth/csrf"
+        );
+
+        if (!data.csrf_token) {
+
+            throw new Error(
+                "Unable to obtain a security token."
+            );
+
+        }
+
+        csrfToken = data.csrf_token;
+
+    }
+
+
+    // ==================================================
+    // ASK QUESTION
+    // ==================================================
+
+    async function askQuestion(question) {
+
+        question = question.trim();
+
+        if (busy || !csrfToken) {
+
+            return;
+
+        }
+
+        if (
+            question.length < 2 ||
+            question.length > 3000
+        ) {
+
+            status.textContent =
+                "Enter a question between 2 and 3000 characters.";
+
+            return;
+
+        }
+
+        clearError();
+
+        const tournamentId = Number(
+            tournamentSelect.value
+        );
+
+        const selectedTournament =
+            tournamentSelect.selectedOptions[0].textContent;
+
+        addMessage(
+
+            "You · " + selectedTournament,
+
+            question,
+
+            "user-message"
+
+        );
+
+        input.value = "";
+
+        setBusy(true);
+
+        try {
+
+            const result = await assistantRequest(
+
+                "/api/v1/admin/assistant/ask",
+
+                {
+
+                    method: "POST",
+
+                    headers: {
+
+                        "Content-Type": "application/json",
+
+                        "X-CSRF-Token": csrfToken
+
+                    },
+
+                    body: JSON.stringify({
+
+                        question: question,
+
+                        tournament_id: tournamentId
+
+                    })
+
+                }
+
+            );
+
+            const message = addMessage(
+
+                "ArenaAI",
+
+                result.answer,
+
+                "ai-message"
+
+            );
+
+
+            // Generate result table when useful
+
+            if (
+
+                Array.isArray(result.data) &&
+
+                result.data.length > 0 &&
+
+                !["today", "disputes"].includes(
+                    result.intent
+                )
+
+            ) {
+
+                createResultTable(
+
+                    message,
+
+                    result.data
+
+                );
+
+            }
+
+
+            // Display answer source
+
+            const source = document.createElement(
+                "small"
+            );
+
+            source.className = "assistant-source";
+
+            source.textContent =
+                result.intent === "unknown"
+                    ? result.source
+                    : `PostgreSQL · ${result.source}`;
+
+            message.append(source);
+
+            scrollChat();
+
+        } catch (error) {
+
+            addMessage(
+
+                "ArenaAI",
+
+                error.message,
+
+                "ai-message assistant-error"
+
+            );
+
+            input.value = question;
+
+        } finally {
+
+            setBusy(false);
+
+            input.focus();
+
+        }
+
+    }
+
+
+    // ==================================================
+    // SUBMIT QUESTION
+    // ==================================================
+
+    form.addEventListener(
+
+        "submit",
+
+        async event => {
+
+            event.preventDefault();
+
+            await askQuestion(
+                input.value
+            );
+
+        }
+
+    );
+
+
+    // ==================================================
+    // SUGGESTED QUESTIONS
+    // ==================================================
+
+    suggestions.forEach(button => {
+
+        button.addEventListener(
+
+            "click",
+
+            async () => {
+
+                await askQuestion(
+
+                    button.dataset.question
+
+                );
+
+            }
+
+        );
+
+    });
+
+
+    // ==================================================
+    // ENTER TO SEND
+    // SHIFT + ENTER FOR NEW LINE
+    // ==================================================
+
+    input.addEventListener(
+
+        "keydown",
+
+        event => {
+
+            if (
+
+                event.key === "Enter" &&
+
+                !event.shiftKey &&
+
+                !event.isComposing
+
+            ) {
+
+                event.preventDefault();
+
+                form.requestSubmit();
+
+            }
+
+        }
+
+    );
+
+
+    // ==================================================
+    // CLEAR CHAT
+    // ==================================================
+
+    clearButton.addEventListener(
+
+        "click",
+
+        () => {
+
+            chat.replaceChildren();
+
+            clearError();
+
+            addMessage(
+
+                "ArenaAI",
+
+                "Chat cleared. What would you like to know?",
+
+                "ai-message"
+
+            );
+
+            input.value = "";
+
+            input.focus();
+
+        }
+
+    );
+
+
+    // ==================================================
+    // INITIALIZE PAGE
+    // ==================================================
+
+    setBusy(true);
+
+    status.textContent = "Connecting to ArenaAI…";
+
+    try {
+
+        await loadCsrf();
+
+        await loadTournaments();
+
+        setBusy(false);
+
+        input.focus();
+
+    } catch (error) {
+
+        displayError(error.message);
+
+        status.textContent =
+            "Unable to initialize the assistant.";
+
+        sendButton.textContent = "Ask AI";
+
+    }
+
+}
+
+
+// ======================================================
+// INITIALIZE ADMIN AI ASSISTANT PAGE
+// ======================================================
+
+if (
+
+    document.body.dataset.role === "admin" &&
+
+    document.body.dataset.page === "assistant"
+
+) {
+
+    initializeArenaAssistant().catch(error => {
+
+        console.error(
+            "Assistant initialization failed:",
+            error.message
+        );
+
+        const box = document.querySelector(
+            "#page-error"
+        );
+
+        if (box) {
+
+            box.textContent = error.message;
+
+            box.hidden = false;
+
+        }
+
+    });
+
+}

@@ -33,6 +33,8 @@ from app.routers import (
     result,
     admin_teams,
     disputes,
+    analytics,
+    assistant
 )
 
 from app.utils.security import (
@@ -125,6 +127,12 @@ app.include_router(admin_teams.router)
 
 app.include_router(disputes.router)
 
+# Admin analytics dashboard
+
+app.include_router(analytics.router)
+
+app.include_router(assistant.router)
+
 # Public homepage
 
 @app.get("/")
@@ -215,3 +223,4 @@ def protected_pages(
             "Cache-Control": "no-store"
         }
     )
+

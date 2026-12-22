@@ -442,3 +442,159 @@ dialog { color: var(--ink); width: min(580px,calc(100% - 30px)) }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { transition: none !important; scroll-behavior: auto !important }
 }
+
+/* ======================================================
+   ARENAAI ASSISTANT
+====================================================== */
+
+#assistant-chat {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+
+    min-height: 220px;
+    max-height: 550px;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    padding: 18px;
+
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+
+    background: rgba(0, 0, 0, 0.12);
+
+    margin-bottom: 24px;
+}
+
+.assistant-message {
+    max-width: 90%;
+    min-width: 0;
+
+    padding: 16px 20px;
+
+    border-radius: 12px;
+
+    line-height: 1.7;
+    font-size: 14px;
+
+    overflow-wrap: anywhere;
+}
+
+.assistant-message strong {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 14px;
+}
+
+.assistant-message p {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.ai-message {
+    align-self: flex-start;
+
+    background: rgba(148, 163, 184, 0.08);
+
+    border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.ai-message > strong {
+    color: #5eead4;
+}
+
+.user-message {
+    align-self: flex-end;
+
+    background: rgba(20, 184, 166, 0.13);
+
+    border: 1px solid rgba(20, 184, 166, 0.25);
+}
+
+.user-message > strong {
+    color: #99f6e4;
+}
+
+.assistant-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 16px 0 24px;
+}
+
+.assistant-suggestions button {
+    font-size: 13px;
+}
+
+#assistant-form textarea {
+    width: 100%;
+    min-height: 110px;
+    resize: vertical;
+    margin-top: 10px;
+}
+
+#assistant-form .form-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.assistant-message .table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    margin-top: 16px;
+}
+
+.assistant-message table {
+    width: 100%;
+    font-size: 13px;
+}
+
+.assistant-message th,
+.assistant-message td {
+    padding: 12px;
+    vertical-align: top;
+}
+
+.assistant-source {
+    display: block;
+    margin-top: 14px;
+    font-size: 12px;
+    color: #94a3b8;
+}
+
+.assistant-error {
+    color: #fca5a5;
+    border-color: rgba(248, 113, 113, 0.3);
+}
+
+@media (max-width: 760px) {
+
+    #assistant-chat {
+        padding: 12px;
+        max-height: 450px;
+    }
+
+    .assistant-message {
+        max-width: 100%;
+        padding: 14px;
+    }
+
+    .assistant-suggestions {
+        gap: 8px;
+    }
+
+    .assistant-suggestions button {
+        font-size: 12px;
+    }
+
+    #assistant-form .form-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+}

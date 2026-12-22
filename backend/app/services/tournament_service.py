@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from math import ceil
+from fastapi import HTTPException
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -1196,5 +1197,733 @@ def add_tournament_round(
         "total_groups": len(groups),
 
         "total_matches": len(matches)
+
+    }
+
+# ======================================================
+# TOURNAMENT MANAGEMENT ELIGIBILITY
+# ======================================================
+
+TOURNAMENT_ACTION_QUERY = """
+    SELECT t.tournament_id AS id,
+           t.tournament_name AS name,
+           t.status,
+           eligibility.reason IS NULL AS can_delete,
+           eligibility.reason AS delete_reason,
+           t.status IN ('draft', 'open', 'closed', 'ongoing') AS can_cancel
+    FROM arenaai.tournaments t
+    CROSS JOIN LATERAL (
+        SELECT CASE
+            WHEN t.status = 'cancelled' THEN NULL
+            WHEN t.status = 'completed'
+                THEN 'Completed tournaments are protected.'
+            WHEN t.status NOT IN ('draft', 'open', 'closed', 'cancelled')
+                THEN 'This tournament cannot be deleted in its current status.'
+            WHEN EXISTS (
+                SELECT 1 FROM arenaai.bookings b
+                WHERE b.tournament_id = t.tournament_id
+            ) THEN 'Booking history exists. Cancel the tournament before permanent deletion.'
+            WHEN EXISTS (
+                SELECT 1 FROM arenaai.rounds r
+                JOIN arenaai.matches m ON m.round_id = r.round_id
+                JOIN arenaai.match_results s ON s.match_id = m.match_id
+                WHERE r.tournament_id = t.tournament_id
+            ) THEN 'Match results exist for this tournament.'
+            WHEN EXISTS (
+                SELECT 1 FROM arenaai.rounds r
+                LEFT JOIN arenaai.matches m ON m.round_id = r.round_id
+                WHERE r.tournament_id = t.tournament_id
+                  AND (r.status IN ('ongoing','completed')
+                       OR m.status IN ('ongoing','completed'))
+            ) THEN 'A round or match is ongoing or completed.'
+            WHEN EXISTS (
+                SELECT 1 FROM arenaai.rounds r
+                JOIN arenaai.matches m ON m.round_id = r.round_id
+                JOIN arenaai.notifications n ON n.match_id = m.match_id
+                WHERE r.tournament_id = t.tournament_id
+            ) THEN 'Match notification records exist for this tournament.'
+            WHEN EXISTS (
+                SELECT 1 FROM arenaai.ai_agent_logs l
+                WHERE l.tournament_id = t.tournament_id
+            ) THEN 'This tournament has protected audit records.'
+            ELSE NULL
+        END AS reason
+    ) AS eligibility
+    WHERE t.organizer_id = :admin_id
+"""
+
+
+# ======================================================
+# GET AVAILABLE TOURNAMENT ACTIONS
+# ======================================================
+
+def get_tournament_actions(
+
+    db: Session,
+
+    admin_id: int
+
+):
+
+    rows = db.execute(
+
+        text(
+
+            TOURNAMENT_ACTION_QUERY + """
+
+            ORDER BY t.tournament_id DESC
+
+            """
+
+        ),
+
+        {
+            "admin_id": admin_id
+        }
+
+    ).mappings().all()
+
+    return [
+
+        dict(row)
+
+        for row in rows
+
+    ]
+
+
+# ======================================================
+# LOCK AND VERIFY TOURNAMENT OWNERSHIP
+# ======================================================
+
+def lock_tournament(
+
+    db: Session,
+
+    tournament_id: int,
+
+    admin_id: int
+
+):
+
+    tournament = db.execute(
+
+        text("""
+
+            SELECT
+
+                tournament_id,
+
+                tournament_name,
+
+                status
+
+            FROM arenaai.tournaments
+
+            WHERE tournament_id = :id
+
+            AND organizer_id = :admin_id
+
+            FOR UPDATE
+
+        """),
+
+        {
+
+            "id": tournament_id,
+
+            "admin_id": admin_id
+
+        }
+
+    ).mappings().first()
+
+
+    if tournament is None:
+
+        raise HTTPException(
+
+            status_code=404,
+
+            detail="Tournament not found."
+
+        )
+
+    return tournament
+
+
+# ======================================================
+# COMMON ROUND AND MATCH QUERIES
+# ======================================================
+
+TOURNAMENT_ROUND_IDS = """
+
+    SELECT round_id
+
+    FROM arenaai.rounds
+
+    WHERE tournament_id = :id
+
+"""
+
+
+TOURNAMENT_MATCH_IDS = f"""
+
+    SELECT match_id
+
+    FROM arenaai.matches
+
+    WHERE round_id IN (
+
+        {TOURNAMENT_ROUND_IDS}
+
+    )
+
+"""
+
+
+# ======================================================
+# PERMANENTLY DELETE TOURNAMENT
+# ======================================================
+
+def delete_tournament(
+
+    db: Session,
+
+    tournament_id: int,
+
+    admin_id: int
+
+):
+
+    parameters = {
+
+        "id": tournament_id,
+
+        "admin_id": admin_id
+
+    }
+
+
+    # Lock tournament before checking eligibility
+
+    tournament = lock_tournament(
+
+        db=db,
+
+        tournament_id=tournament_id,
+
+        admin_id=admin_id
+
+    )
+
+
+    # Check eligibility again inside the transaction
+
+    eligibility = db.execute(
+
+        text(
+
+            TOURNAMENT_ACTION_QUERY + """
+
+            AND t.tournament_id = :id
+
+            """
+
+        ),
+
+        parameters
+
+    ).mappings().first()
+
+
+    if not eligibility or not eligibility["can_delete"]:
+
+        raise HTTPException(
+
+            status_code=409,
+
+            detail=(eligibility["delete_reason"] if eligibility
+                    else "Tournament unavailable.")
+
+        )
+
+
+    # Cancelled tournaments may be purged, including all dependent history.
+    # The organizer and status were checked under a row lock above.
+    # Keep these statements in the router's single transaction.
+    if tournament["status"] == "cancelled":
+        assignment_ids = f"""
+            SELECT match_team_id FROM arenaai.match_teams
+            WHERE match_id IN ({TOURNAMENT_MATCH_IDS})
+        """
+        for statement in (
+            f"DELETE FROM arenaai.disputes WHERE match_team_id IN ({assignment_ids})",
+            f"DELETE FROM arenaai.match_results WHERE match_team_id IN ({assignment_ids})",
+            f"DELETE FROM arenaai.notifications WHERE match_id IN ({TOURNAMENT_MATCH_IDS})",
+            f"DELETE FROM arenaai.match_teams WHERE match_id IN ({TOURNAMENT_MATCH_IDS})",
+            "DELETE FROM arenaai.round_teams WHERE tournament_id = :id",
+            "DELETE FROM arenaai.bookings WHERE tournament_id = :id",
+            "DELETE FROM arenaai.ai_agent_logs WHERE tournament_id = :id",
+        ):
+            db.execute(text(statement), parameters)
+
+    # ==================================================
+    # DELETE ROOM CREDENTIALS
+    # ==================================================
+
+    db.execute(
+
+        text(f"""
+
+            DELETE FROM arenaai.room_credentials
+
+            WHERE match_id IN (
+
+                {TOURNAMENT_MATCH_IDS}
+
+            )
+
+        """),
+
+        parameters
+
+    )
+
+
+    # ==================================================
+    # DELETE MATCHES
+    # ==================================================
+
+    db.execute(
+
+        text(f"""
+
+            DELETE FROM arenaai.matches
+
+            WHERE round_id IN (
+
+                {TOURNAMENT_ROUND_IDS}
+
+            )
+
+        """),
+
+        parameters
+
+    )
+
+
+    # ==================================================
+    # DELETE GROUPS
+    # ==================================================
+
+    db.execute(
+
+        text(f"""
+
+            DELETE FROM arenaai.groups
+
+            WHERE round_id IN (
+
+                {TOURNAMENT_ROUND_IDS}
+
+            )
+
+        """),
+
+        parameters
+
+    )
+
+
+    # ==================================================
+    # DELETE ROUNDS
+    # ==================================================
+
+    db.execute(
+
+        text("""
+
+            DELETE FROM arenaai.rounds
+
+            WHERE tournament_id = :id
+
+        """),
+
+        parameters
+
+    )
+
+
+    # ==================================================
+    # DELETE SLOTS
+    # ==================================================
+
+    db.execute(
+
+        text("""
+
+            DELETE FROM arenaai.slots
+
+            WHERE tournament_id = :id
+
+        """),
+
+        parameters
+
+    )
+
+
+    # ==================================================
+    # DELETE TOURNAMENT RULES
+    # ==================================================
+
+    db.execute(
+
+        text("""
+
+            DELETE FROM arenaai.tournament_rules
+
+            WHERE tournament_id = :id
+
+        """),
+
+        parameters
+
+    )
+
+
+    # ==================================================
+    # DELETE TOURNAMENT
+    # ==================================================
+
+    deleted_id = db.scalar(
+
+        text("""
+
+            DELETE FROM arenaai.tournaments
+
+            WHERE tournament_id = :id
+
+            AND organizer_id = :admin_id
+
+            RETURNING tournament_id
+
+        """),
+
+        parameters
+
+    )
+
+
+    if deleted_id is None:
+
+        raise HTTPException(
+
+            status_code=409,
+
+            detail="Unable to delete tournament."
+
+        )
+
+
+    return {
+
+        "success": True,
+
+        "id": deleted_id,
+
+        "name": tournament["tournament_name"],
+
+        "message": "Tournament deleted successfully."
+
+    }
+
+
+# ======================================================
+# CANCEL TOURNAMENT
+# ======================================================
+
+def cancel_tournament(
+
+    db: Session,
+
+    tournament_id: int,
+
+    admin_id: int
+
+):
+
+    parameters = {
+
+        "id": tournament_id,
+
+        "admin_id": admin_id
+
+    }
+
+
+    # ==================================================
+    # VERIFY OWNERSHIP AND LOCK TOURNAMENT
+    # ==================================================
+
+    tournament = lock_tournament(
+
+        db=db,
+
+        tournament_id=tournament_id,
+
+        admin_id=admin_id
+
+    )
+
+
+    if tournament["status"] == "completed":
+
+        raise HTTPException(
+
+            status_code=409,
+
+            detail="Completed tournaments cannot be cancelled."
+
+        )
+
+
+    if tournament["status"] == "cancelled":
+
+        raise HTTPException(
+
+            status_code=409,
+
+            detail="Tournament is already cancelled."
+
+        )
+
+
+    if tournament["status"] not in (
+
+        "draft",
+
+        "open",
+
+        "closed",
+
+        "ongoing"
+
+    ):
+
+        raise HTTPException(
+
+            status_code=409,
+
+            detail="Tournament cannot be cancelled."
+
+        )
+
+
+    # ==================================================
+    # STOP PENDING NOTIFICATIONS
+    # ==================================================
+
+    db.execute(
+
+        text(f"""
+
+            UPDATE arenaai.notifications
+
+            SET delivery_status = 'cancelled'
+
+            WHERE match_id IN (
+
+                {TOURNAMENT_MATCH_IDS}
+
+            )
+
+            AND delivery_status IN (
+
+                'queued',
+
+                'failed'
+
+            )
+
+            AND notification_type IN (
+
+                'room_credentials',
+
+                'match_reminder',
+
+                'booking_confirmation',
+
+                'schedule_change'
+
+            )
+
+        """),
+
+        parameters
+
+    )
+
+
+    # ==================================================
+    # UNPUBLISH ROOM CREDENTIALS
+    # ==================================================
+
+    db.execute(
+
+        text(f"""
+
+            UPDATE arenaai.room_credentials
+
+            SET
+
+                is_published = FALSE,
+
+                published_at = NULL
+
+            WHERE match_id IN (
+
+                {TOURNAMENT_MATCH_IDS}
+
+            )
+
+            AND is_published = TRUE
+
+        """),
+
+        parameters
+
+    )
+
+
+    # ==================================================
+    # CANCEL UNFINISHED MATCHES
+    # ==================================================
+
+    cancelled_matches = db.execute(
+
+        text(f"""
+
+            UPDATE arenaai.matches
+
+            SET status = 'cancelled'
+
+            WHERE round_id IN (
+
+                {TOURNAMENT_ROUND_IDS}
+
+            )
+
+            AND status IN (
+
+                'scheduled',
+
+                'ongoing'
+
+            )
+
+        """),
+
+        parameters
+
+    )
+
+
+    # ==================================================
+    # CANCEL UNFINISHED ROUNDS
+    # ==================================================
+
+    db.execute(
+
+        text("""
+
+            UPDATE arenaai.rounds
+
+            SET status = 'cancelled'
+
+            WHERE tournament_id = :id
+
+            AND status IN (
+
+                'scheduled',
+
+                'ongoing'
+
+            )
+
+        """),
+
+        parameters
+
+    )
+
+
+    # ==================================================
+    # CANCEL CONFIRMED BOOKINGS
+    # ==================================================
+
+    cancelled_bookings = db.execute(
+
+        text("""
+
+            UPDATE arenaai.bookings
+
+            SET
+
+                booking_status = 'cancelled',
+
+                cancelled_at = clock_timestamp()
+
+            WHERE tournament_id = :id
+
+            AND booking_status = 'confirmed'
+
+        """),
+
+        parameters
+
+    )
+
+
+    # ==================================================
+    # CANCEL TOURNAMENT
+    # ==================================================
+
+    db.execute(
+
+        text("""
+
+            UPDATE arenaai.tournaments
+
+            SET status = 'cancelled'
+
+            WHERE tournament_id = :id
+
+            AND organizer_id = :admin_id
+
+        """),
+
+        parameters
+
+    )
+
+
+    return {
+
+        "success": True,
+
+        "id": tournament_id,
+
+        "name": tournament["tournament_name"],
+
+        "status": "cancelled",
+
+        "cancelled_bookings": cancelled_bookings.rowcount,
+
+        "cancelled_matches": cancelled_matches.rowcount,
+
+        "message": "Tournament cancelled successfully."
 
     }

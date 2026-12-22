@@ -12,6 +12,12 @@ from pydantic import (
 )
 
 from app.services.tournament_service import (
+    get_tournament_actions,
+    delete_tournament,
+    cancel_tournament
+)
+
+from app.services.tournament_service import (
     get_admin_tournaments,
     get_admin_rounds,
     add_tournament_round
@@ -154,6 +160,237 @@ def list_tournaments(
 # ==========================================
 # GET TOURNAMENT DETAILS
 # ==========================================
+
+# ======================================================
+# GET TOURNAMENT MANAGEMENT ACTIONS
+# ======================================================
+
+@router.get("/management/actions")
+def tournament_management_actions(
+
+    admin=Depends(require_admin),
+
+    db: Session = Depends(get_db)
+
+):
+
+    return get_tournament_actions(
+
+        db=db,
+
+        admin_id=admin.user_id
+
+    )
+
+
+# ======================================================
+# DELETE TOURNAMENT
+# ======================================================
+
+@router.delete("/{tournament_id}")
+def delete_tournament_api(
+
+    tournament_id: int,
+
+    request: Request,
+
+    csrf_token: str = Header(
+
+        ...,
+
+        alias="X-CSRF-Token"
+
+    ),
+
+    admin=Depends(require_admin),
+
+    db: Session = Depends(get_db)
+
+):
+
+    # Verify CSRF protection
+
+    verify_csrf(
+
+        request,
+
+        csrf_token
+
+    )
+
+
+    try:
+
+        result = delete_tournament(
+
+            db=db,
+
+            tournament_id=tournament_id,
+
+            admin_id=admin.user_id
+
+        )
+
+        db.commit()
+
+        return result
+
+
+    except HTTPException:
+
+        db.rollback()
+
+        raise
+
+
+    except IntegrityError as exc:
+
+        db.rollback()
+
+        logger.error(
+
+            "Tournament deletion conflict: %s",
+
+            type(exc).__name__
+
+        )
+
+        raise HTTPException(
+
+            status_code=409,
+
+            detail=(
+
+                "Tournament has dependent records "
+
+                "and cannot be deleted."
+
+            )
+
+        ) from exc
+
+
+    except SQLAlchemyError as exc:
+
+        db.rollback()
+
+        logger.error(
+
+            "Tournament deletion error: %s",
+
+            type(exc).__name__
+
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to delete tournament."
+
+        ) from exc
+
+
+# ======================================================
+# CANCEL TOURNAMENT
+# ======================================================
+
+@router.post("/{tournament_id}/cancel")
+def cancel_tournament_api(
+
+    tournament_id: int,
+
+    request: Request,
+
+    csrf_token: str = Header(
+
+        ...,
+
+        alias="X-CSRF-Token"
+
+    ),
+
+    admin=Depends(require_admin),
+
+    db: Session = Depends(get_db)
+
+):
+
+    # Verify CSRF protection
+
+    verify_csrf(
+
+        request,
+
+        csrf_token
+
+    )
+
+
+    try:
+
+        result = cancel_tournament(
+
+            db=db,
+
+            tournament_id=tournament_id,
+
+            admin_id=admin.user_id
+
+        )
+
+        db.commit()
+
+        return result
+
+
+    except HTTPException:
+
+        db.rollback()
+
+        raise
+
+
+    except IntegrityError as exc:
+
+        db.rollback()
+
+        logger.error(
+
+            "Tournament cancellation conflict: %s",
+
+            type(exc).__name__
+
+        )
+
+        raise HTTPException(
+
+            status_code=409,
+
+            detail="Tournament cancellation conflict."
+
+        ) from exc
+
+
+    except SQLAlchemyError as exc:
+
+        db.rollback()
+
+        logger.error(
+
+            "Tournament cancellation error: %s",
+
+            type(exc).__name__
+
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail="Unable to cancel tournament."
+
+        ) from exc
 
 @router.get("/{tournament_id}")
 def tournament_details(

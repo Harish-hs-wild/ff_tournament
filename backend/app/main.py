@@ -31,7 +31,8 @@ from app.routers import (
     admin_dashboard,
     rooms,
     result,
-    admin_teams
+    admin_teams,
+    disputes
 )
 
 from app.utils.security import (
@@ -119,6 +120,10 @@ app.include_router(result.router)
 # Admin team management
 
 app.include_router(admin_teams.router)
+
+# Dispute management
+
+app.include_router(disputes.router)
 
 # Public homepage
 

@@ -6895,3 +6895,1936 @@ if (
     });
 
 }
+
+// ======================================================
+// DISPUTE STATUS BADGES
+// ======================================================
+
+function disputeBadge(status) {
+
+    const statuses = {
+
+        open: [
+            "Pending",
+            "#fef3c7",
+            "#92400e"
+        ],
+
+        under_review: [
+            "Under review",
+            "#dbeafe",
+            "#1d4ed8"
+        ],
+
+        resolved: [
+            "Resolved",
+            "#dcfce7",
+            "#166534"
+        ],
+
+        rejected: [
+            "Rejected",
+            "#fee2e2",
+            "#b91c1c"
+        ]
+
+    };
+
+    const [label, background, color] =
+
+        statuses[status] ||
+
+        ["Unknown", "#f1f5f9", "#475569"];
+
+    return `
+
+        <span style="
+            display:inline-block;
+            background:${background};
+            color:${color};
+            padding:5px 10px;
+            font-size:12px;
+            font-weight:600;
+            border-radius:6px;
+        ">
+
+            ${esc(label)}
+
+        </span>
+
+    `;
+
+}
+
+
+// ======================================================
+// COMMON DISPUTE POST REQUEST
+// ======================================================
+
+async function disputePost(url, body, csrfToken) {
+
+    const headers = {
+
+        "X-CSRF-Token": csrfToken,
+
+        "Accept": "application/json"
+
+    };
+
+    const multipart = body instanceof FormData;
+
+    if (!multipart) {
+
+        headers["Content-Type"] = "application/json";
+
+    }
+
+    const response = await fetch(url, {
+
+        method: "POST",
+
+        credentials: "same-origin",
+
+        headers,
+
+        body: multipart
+
+            ? body
+
+            : JSON.stringify(body)
+
+    });
+
+    const data = await response.json().catch(
+        () => null
+    );
+
+    if (response.status === 401) {
+
+        window.location.replace("/login");
+
+        throw new Error("Please login again.");
+
+    }
+
+    if (!response.ok) {
+
+        const message =
+
+            typeof data?.detail === "string"
+
+                ? data.detail
+
+                : data?.detail?.[0]?.msg ||
+
+                  "Unable to process dispute.";
+
+        throw new Error(message);
+
+    }
+
+    return data;
+
+}
+
+
+// ======================================================
+// PLAYER DISPUTE MANAGEMENT
+// ======================================================
+
+async function initializePlayerDisputes() {
+
+    const tournament = $("#tournament-select");
+
+    const match = $("#match-select");
+
+    const form = $("#raise-form");
+
+    const list = $("#dispute-list");
+
+    const status = form.querySelector(".form-status");
+
+    const submit = form.querySelector(
+        '[type="submit"]'
+    );
+
+    let csrfToken = "";
+
+    let matches = [];
+
+    let saving = false;
+
+    submit.disabled = true;
+
+    match.disabled = true;
+
+
+    // ==================================================
+    // PLAYER DISPUTE HISTORY
+    // ==================================================
+
+    async function loadHistory() {
+
+        const disputes = await getJSON(
+            "/api/v1/me/disputes"
+        );
+
+        if (!disputes.length) {
+
+            list.innerHTML = `
+
+                <tr>
+
+                    <td colspan="5" class="empty">
+
+                        No disputes submitted yet.
+
+                    </td>
+
+                </tr>
+
+            `;
+
+            return;
+
+        }
+
+        list.innerHTML = disputes.map(d => `
+
+            <tr>
+
+                <td>
+
+                    <strong>
+
+                        DSP-${String(d.id).padStart(4, "0")}
+
+                    </strong>
+
+                </td>
+
+                <td>
+
+                    ${esc(d.tournament_name)}
+
+                    <br>
+
+                    <small>
+
+                        ${esc(d.round_name)}
+                        · Match ${esc(d.match_number)}
+
+                    </small>
+
+                </td>
+
+                <td>
+
+                    ${esc(d.subject)}
+
+                </td>
+
+                <td>
+
+                    ${disputeBadge(d.status)}
+
+                </td>
+
+                <td style="white-space:pre-wrap;">${
+                    esc(d.resolution || "Awaiting admin review")
+                }</td>
+
+            </tr>
+
+        `).join("");
+
+    }
+
+
+    // ==================================================
+    // DISPLAY ASSIGNED MATCHES
+    // ==================================================
+
+    function updateMatches() {
+
+        match.replaceChildren(
+            new Option("Select match", "")
+        );
+
+        const availableMatches = matches.filter(
+
+            item =>
+
+                String(item.tournament_id) ===
+                tournament.value
+
+        );
+
+        for (const item of availableMatches) {
+
+            const label =
+
+                `${item.team_name} · ` +
+
+                `${item.round_name} · ` +
+
+                `${item.group_name} · ` +
+
+                `Match ${item.match_number} · ` +
+
+                `${item.map_name}`;
+
+            match.add(
+
+                new Option(
+                    label,
+                    String(item.assignment_id)
+                )
+
+            );
+
+        }
+
+        match.disabled = !availableMatches.length;
+
+        submit.disabled = true;
+
+    }
+
+
+    tournament.addEventListener(
+        "change",
+        updateMatches
+    );
+
+
+    match.addEventListener("change", () => {
+
+        submit.disabled =
+
+            !match.value ||
+
+            !csrfToken ||
+
+            saving;
+
+    });
+
+
+    // ==================================================
+    // SUBMIT DISPUTE
+    // ==================================================
+
+    form.addEventListener("submit", async event => {
+
+        event.preventDefault();
+
+        if (saving || !csrfToken) {
+            return;
+        }
+
+        if (!tournament.value || !match.value) {
+
+            status.textContent =
+                "Select a tournament and match.";
+
+            return;
+
+        }
+
+        const data = new FormData(form);
+
+        const subject = String(
+            data.get("subject") || ""
+        ).trim();
+
+        const description = String(
+            data.get("description") || ""
+        ).trim();
+
+        const evidence = data.get("evidence");
+
+        if (!subject || !description) {
+
+            status.textContent =
+                "Enter a subject and description.";
+
+            return;
+
+        }
+
+        if (evidence instanceof File && evidence.size) {
+
+            if (evidence.size > 5 * 1024 * 1024) {
+
+                status.textContent =
+                    "Screenshot must be smaller than 5 MB.";
+
+                return;
+
+            }
+
+            if (![
+
+                "image/png",
+
+                "image/jpeg",
+
+                "image/webp"
+
+            ].includes(evidence.type)) {
+
+                status.textContent =
+                    "Choose a PNG, JPEG or WebP screenshot.";
+
+                return;
+
+            }
+
+        }
+
+        else {
+
+            data.delete("evidence");
+
+        }
+
+        data.set("subject", subject);
+
+        data.set("description", description);
+
+        data.set("assignment_id", match.value);
+
+        saving = true;
+
+        submit.disabled = true;
+
+        tournament.disabled = true;
+
+        match.disabled = true;
+
+        status.textContent = "Submitting dispute…";
+
+        try {
+
+            const result = await disputePost(
+
+                "/api/v1/me/disputes",
+
+                data,
+
+                csrfToken
+
+            );
+
+            form.reset();
+
+            status.textContent =
+
+                "Dispute submitted successfully. " +
+
+                "Reference DSP-" +
+
+                String(result.id).padStart(4, "0");
+
+            try {
+
+                await loadHistory();
+
+            }
+
+            catch {
+
+                status.textContent +=
+
+                    " Refresh to see the updated history.";
+
+            }
+
+        }
+
+        catch (error) {
+
+            status.textContent = error.message;
+
+        }
+
+        finally {
+
+            saving = false;
+
+            tournament.disabled = !matches.length;
+
+            match.disabled = !tournament.value;
+
+            submit.disabled = !match.value;
+
+        }
+
+    });
+
+
+    // ==================================================
+    // LOAD PLAYER SESSION
+    // ==================================================
+
+    const me = await getJSON("/api/v1/auth/me");
+
+    if (me.role !== "player" || !me.csrf_token) {
+
+        throw new Error("Player login required.");
+
+    }
+
+    csrfToken = me.csrf_token;
+
+    $("#session-name").textContent = me.full_name;
+
+
+    // ==================================================
+    // LOAD ELIGIBLE TOURNAMENTS
+    // ==================================================
+
+    matches = await getJSON(
+        "/api/v1/me/disputes/matches"
+    );
+
+    tournament.replaceChildren(
+
+        new Option("Select tournament", "")
+
+    );
+
+    const tournaments = new Map();
+
+    for (const item of matches) {
+
+        tournaments.set(
+
+            item.tournament_id,
+
+            item.tournament_name
+
+        );
+
+    }
+
+    for (const [id, name] of tournaments) {
+
+        tournament.add(
+
+            new Option(name, String(id))
+
+        );
+
+    }
+
+    if (!matches.length) {
+
+        tournament.disabled = true;
+
+        status.textContent =
+
+            "No assigned matches available.";
+
+    }
+
+    await loadHistory();
+
+}
+
+
+// ======================================================
+// ADMIN DISPUTE MANAGEMENT
+// ======================================================
+
+async function initializeAdminDisputes() {
+
+    const list = $("#dispute-list");
+
+    const detail = $("#dispute-detail");
+
+    const actions = $("#dispute-actions");
+
+    const evidenceButton = $("#dispute-ai");
+
+    const evidenceBox = $("#dispute-evidence");
+
+    const form = $("#resolve-form");
+
+    const decision = $("#dispute-decision");
+
+    const resolution = form.elements.namedItem(
+        "resolution"
+    );
+
+    const submit = form.querySelector(
+        '[type="submit"]'
+    );
+
+    const status = form.querySelector(
+        ".form-status"
+    );
+
+    let selected = null;
+
+    let requestVersion = 0;
+
+    let saving = false;
+
+    let csrfToken = "";
+
+    actions.hidden = true;
+
+    submit.disabled = true;
+
+
+    // ==================================================
+    // LOAD DISPUTE QUEUE
+    // ==================================================
+
+    async function loadDisputes() {
+
+        const disputes = await getJSON(
+            "/api/v1/disputes"
+        );
+
+        if (!disputes.length) {
+
+            list.innerHTML = `
+
+                <tr>
+
+                    <td colspan="6" class="empty">
+
+                        No disputes submitted.
+
+                    </td>
+
+                </tr>
+
+            `;
+
+            return;
+
+        }
+
+        list.innerHTML = disputes.map(d => `
+
+            <tr>
+
+                <td>
+
+                    <strong>
+
+                        DSP-${String(d.id).padStart(4, "0")}
+
+                    </strong>
+
+                </td>
+
+                <td>
+
+                    ${esc(d.tournament_name)}
+
+                </td>
+
+                <td>
+
+                    ${esc(d.team_name)}
+
+                </td>
+
+                <td>
+
+                    ${esc(d.subject)}
+
+                </td>
+
+                <td>
+
+                    ${disputeBadge(d.status)}
+
+                </td>
+
+                <td>
+
+                    <button
+
+                        type="button"
+
+                        class="btn secondary"
+
+                        data-dispute="${esc(d.id)}">
+
+                        Review
+
+                    </button>
+
+                </td>
+
+            </tr>
+
+        `).join("");
+
+    }
+
+
+    // ==================================================
+    // OPEN INDIVIDUAL DISPUTE
+    // ==================================================
+
+    async function openDispute(id) {
+
+        const version = ++requestVersion;
+
+        selected = null;
+
+        actions.hidden = true;
+
+        detail.textContent = "Loading dispute…";
+
+        evidenceBox.replaceChildren();
+
+        form.reset();
+
+        status.textContent = "";
+
+        try {
+
+            const d = await getJSON(
+
+                "/api/v1/disputes/" +
+
+                encodeURIComponent(id)
+
+            );
+
+            if (version !== requestVersion) {
+
+                return;
+
+            }
+
+            selected = d;
+
+            detail.classList.remove("empty");
+
+            detail.innerHTML = `
+
+                <h3>${esc(d.subject)}</h3>
+
+                <p>
+
+                    <strong>Reference</strong>
+
+                    DSP-${String(d.id).padStart(4, "0")}
+
+                </p>
+
+                <p>
+
+                    <strong>Tournament</strong>
+
+                    ${esc(d.tournament_name)}
+
+                </p>
+
+                <p>
+
+                    <strong>Squad</strong>
+
+                    ${esc(d.team_name)}
+
+                </p>
+
+                <p>
+
+                    <strong>Match</strong>
+
+                    ${esc(d.round_name)} ·
+
+                    ${esc(d.group_name)} ·
+
+                    Match ${esc(d.match_number)}
+
+                </p>
+
+                <p>
+
+                    <strong>Map</strong>
+
+                    ${esc(d.map_name)}
+
+                </p>
+
+                <p>
+
+                    <strong>Submitted</strong>
+
+                    ${esc(when(d.created_at))}
+
+                </p>
+
+                <p>
+
+                    <strong>Status</strong>
+
+                    ${disputeBadge(d.status)}
+
+                </p>
+
+                <h3>Description</h3>
+
+                <p style="white-space:pre-wrap;overflow-wrap:anywhere;">${
+                    esc(d.description)
+                }</p>
+
+                ${d.has_image ? `
+
+                    <h3>Supporting screenshot</h3>
+
+                    <a href="/api/v1/disputes/${encodeURIComponent(d.id)}/evidence"
+                       target="_blank"
+                       rel="noopener noreferrer">
+
+                        <img
+
+                            src="/api/v1/disputes/${encodeURIComponent(d.id)}/evidence"
+
+                            alt="Dispute evidence"
+
+                            style="
+                                display:block;
+                                width:100%;
+                                max-width:650px;
+                                margin:16px 0;
+                                border-radius:8px;
+                                border:1px solid #e2e8f0;
+                            ">
+
+                        Open full screenshot
+
+                    </a>
+
+                ` : `
+
+                    <p class="muted">
+
+                        No screenshot submitted.
+
+                    </p>
+
+                `}
+
+                ${d.resolution ? `
+
+                    <h3>Admin response</h3>
+
+                    <p style="white-space:pre-wrap;">${
+                        esc(d.resolution)
+                    }</p>
+
+                ` : ""}
+
+            `;
+
+            actions.hidden = false;
+
+            const closed = [
+
+                "resolved",
+
+                "rejected"
+
+            ].includes(d.status);
+
+            form.hidden = closed;
+
+            form.style.display = closed ? "none" : "";
+
+            decision.querySelector(
+                '[value="under_review"]'
+            ).disabled = d.status === "under_review";
+
+            resolution.required = true;
+
+            submit.disabled = closed;
+
+            submit.textContent = "Save decision";
+
+            evidenceButton.textContent =
+                "View match evidence";
+
+            detail.scrollIntoView({
+
+                behavior: "smooth",
+
+                block: "start"
+
+            });
+
+        }
+
+        catch (error) {
+
+            if (version === requestVersion) {
+
+                detail.textContent = error.message;
+
+            }
+
+        }
+
+    }
+
+
+    // ==================================================
+    // REVIEW BUTTON
+    // ==================================================
+
+    list.addEventListener("click", event => {
+
+        const button = event.target.closest(
+            "[data-dispute]"
+        );
+
+        if (!button || saving) {
+
+            return;
+
+        }
+
+        openDispute(button.dataset.dispute);
+
+    });
+
+
+    // ==================================================
+    // RETRIEVE DATABASE MATCH EVIDENCE
+    // ==================================================
+
+    evidenceButton.addEventListener("click", () => {
+
+        if (!selected) {
+
+            return;
+
+        }
+
+        const d = selected;
+
+        evidenceBox.innerHTML = `
+
+            <div style="
+                margin:18px 0;
+                padding:18px;
+                background:#f8fafc;
+                border:1px solid #e2e8f0;
+                border-radius:8px;
+            ">
+
+                <h3>Recorded match evidence</h3>
+
+                <p>
+
+                    <strong>Lobby slot</strong>
+
+                    ${esc(d.lobby_slot)}
+
+                </p>
+
+                <p>
+
+                    <strong>Attendance</strong>
+
+                    ${esc(d.attendance_status)}
+
+                </p>
+
+                ${d.total_points !== null ? `
+
+                    <p>
+
+                        <strong>Placement</strong>
+
+                        ${esc(d.placement)}
+
+                    </p>
+
+                    <p>
+
+                        <strong>Total kills</strong>
+
+                        ${esc(d.total_kills)}
+
+                    </p>
+
+                    <p>
+
+                        <strong>Total points</strong>
+
+                        ${esc(d.total_points)}
+
+                    </p>
+
+                ` : `
+
+                    <p>
+
+                        Verified match results are not available yet.
+
+                    </p>
+
+                `}
+
+            </div>
+
+        `;
+
+    });
+
+
+    // ==================================================
+    // DECISION CHANGE
+    // ==================================================
+
+    decision.addEventListener("change", () => {
+
+        resolution.required =
+
+            decision.value !== "under_review";
+
+        const labels = {
+
+            under_review: "Mark under review",
+
+            resolved: "Resolve dispute",
+
+            rejected: "Reject dispute"
+
+        };
+
+        submit.textContent =
+
+            labels[decision.value] ||
+
+            "Save decision";
+
+    });
+
+
+    // ==================================================
+    // SAVE ADMIN DECISION
+    // ==================================================
+
+    form.addEventListener("submit", async event => {
+
+        event.preventDefault();
+
+        if (!selected || saving || !csrfToken) {
+
+            return;
+
+        }
+
+        const id = selected.id;
+
+        const selectedDecision = decision.value;
+
+        const message = resolution.value.trim();
+
+        if (!selectedDecision) {
+
+            status.textContent = "Select a decision.";
+
+            return;
+
+        }
+
+        if (
+
+            selectedDecision !== "under_review" &&
+
+            !message
+
+        ) {
+
+            status.textContent =
+                "Enter your resolution or reason.";
+
+            return;
+
+        }
+
+        saving = true;
+
+        submit.disabled = true;
+
+        decision.disabled = true;
+
+        resolution.disabled = true;
+
+        status.textContent = "Saving decision…";
+
+        try {
+
+            await disputePost(
+
+                `/api/v1/disputes/${encodeURIComponent(id)}/resolve`,
+
+                {
+
+                    status: selectedDecision,
+
+                    resolution: message
+
+                },
+
+                csrfToken
+
+            );
+
+            status.textContent = "Decision saved.";
+
+            await openDispute(id);
+
+            try {
+
+                await loadDisputes();
+
+            }
+
+            catch {
+
+                showError(
+                    "Decision saved. Refresh to update the queue."
+                );
+
+            }
+
+        }
+
+        catch (error) {
+
+            status.textContent = error.message;
+
+        }
+
+        finally {
+
+            saving = false;
+
+            decision.disabled = false;
+
+            resolution.disabled = false;
+
+            submit.disabled = form.hidden;
+
+        }
+
+    });
+
+
+    // ==================================================
+    // INITIALIZE ADMIN SESSION
+    // ==================================================
+
+    const me = await getJSON(
+        "/api/v1/auth/me"
+    );
+
+    if (me.role !== "admin" || !me.csrf_token) {
+
+        throw new Error(
+            "Administrator login required."
+        );
+
+    }
+
+    csrfToken = me.csrf_token;
+
+    $("#session-name").textContent = me.full_name;
+
+    await loadDisputes();
+
+}
+
+
+// ======================================================
+// INITIALIZE PLAYER DISPUTES PAGE
+// ======================================================
+
+if (
+
+    document.body.dataset.role === "player" &&
+
+    document.body.dataset.page === "raise"
+
+) {
+
+    initializePlayerDisputes().catch(error => {
+
+        showError(error.message);
+
+        $("#dispute-list").innerHTML = `
+
+            <tr>
+
+                <td colspan="5" class="empty">
+
+                    Unable to load disputes.
+
+                </td>
+
+            </tr>
+
+        `;
+
+    });
+
+}
+
+
+// ======================================================
+// INITIALIZE ADMIN DISPUTES PAGE
+// ======================================================
+
+if (
+
+    document.body.dataset.role === "admin" &&
+
+    document.body.dataset.page === "disputes"
+
+) {
+
+    initializeAdminDisputes().catch(error => {
+
+        showError(error.message);
+
+        $("#dispute-list").innerHTML = `
+
+            <tr>
+
+                <td colspan="6" class="empty">
+
+                    Unable to load disputes.
+
+                </td>
+
+            </tr>
+
+        `;
+
+    });
+
+}
+
+// ======================================================
+// ADMIN TOURNAMENT DELETE AND CANCEL MANAGEMENT
+// ======================================================
+
+async function initializeTournamentManagementActions() {
+
+    // ==================================================
+    // PAGE ELEMENTS
+    // ==================================================
+
+    const table = document.querySelector(
+        "#tournament-list"
+    );
+
+    if (!table) {
+
+        return;
+
+    }
+
+    const panel = table.closest(".panel");
+
+    if (!panel) {
+
+        return;
+
+    }
+
+    // Prevent duplicate initialization
+
+    if (document.querySelector("#tournament-management")) {
+
+        return;
+
+    }
+
+
+    // ==================================================
+    // MANAGEMENT PANEL
+    // ==================================================
+
+    const management = document.createElement("section");
+
+    management.className = "panel";
+
+    management.id = "tournament-management";
+
+    management.innerHTML = `
+
+        <div class="panel-head">
+
+            <div>
+
+                <h2>Manage tournament</h2>
+
+                <p class="muted">
+
+                    Select a tournament to cancel or
+                    permanently delete it.
+
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <div class="filterbar">
+
+            <label>
+
+                Tournament
+
+                <select id="manage-tournament-select">
+
+                    <option value="">
+
+                        Select tournament
+
+                    </option>
+
+                </select>
+
+            </label>
+
+        </div>
+
+
+        <div id="manage-tournament-info"
+             class="muted">
+
+        </div>
+
+
+        <div class="form-actions">
+
+            <button
+
+                type="button"
+
+                class="btn secondary"
+
+                id="cancel-tournament-button"
+
+                style="
+                    color:#b45309;
+                    border-color:#f59e0b;
+                "
+
+                disabled>
+
+                Cancel tournament
+
+            </button>
+
+
+            <button
+
+                type="button"
+
+                class="btn secondary"
+
+                id="delete-tournament-button"
+
+                style="
+                    color:#b91c1c;
+                    border-color:#ef4444;
+                "
+
+                disabled>
+
+                Delete tournament
+
+            </button>
+
+
+            <span id="tournament-action-status"
+
+                  class="form-status"
+
+                  role="status"
+
+                  aria-live="polite">
+
+            </span>
+
+        </div>
+
+    `;
+
+    panel.before(management);
+
+
+    // ==================================================
+    // ELEMENT REFERENCES
+    // ==================================================
+
+    const select = management.querySelector(
+        "#manage-tournament-select"
+    );
+
+    const deleteButton = management.querySelector(
+        "#delete-tournament-button"
+    );
+
+    const cancelButton = management.querySelector(
+        "#cancel-tournament-button"
+    );
+
+    const info = management.querySelector(
+        "#manage-tournament-info"
+    );
+
+    const status = management.querySelector(
+        "#tournament-action-status"
+    );
+
+
+    // ==================================================
+    // STATE
+    // ==================================================
+
+    let tournaments = [];
+
+    let csrfToken = "";
+
+    let processing = false;
+
+
+    // ==================================================
+    // DISPLAY MESSAGE
+    // ==================================================
+
+    function displayMessage(message, error = false) {
+
+        status.textContent = message;
+
+        status.style.color = error
+
+            ? "#b91c1c"
+
+            : "#0f766e";
+
+    }
+
+
+    // ==================================================
+    // GET SELECTED TOURNAMENT
+    // ==================================================
+
+    function selectedTournament() {
+
+        return tournaments.find(
+
+            tournament =>
+
+                String(tournament.id) === select.value
+
+        );
+
+    }
+
+
+    // ==================================================
+    // UPDATE BUTTON AVAILABILITY
+    // ==================================================
+
+    function updateButtons() {
+        const tournament = selectedTournament();
+        const ready = Boolean(tournament && csrfToken && !processing);
+
+        deleteButton.disabled = !ready || tournament.can_delete !== true;
+        cancelButton.disabled = !ready || tournament.can_cancel !== true;
+
+        info.textContent = "";
+        if (!ready) return;
+
+        if (tournament.can_delete === true) {
+            info.textContent = tournament.status === "cancelled"
+                ? "Permanent deletion also erases bookings, results, disputes, evidence and linked history."
+                : "This tournament is eligible for permanent deletion.";
+            info.style.color = tournament.status === "cancelled" ? "#b91c1c" : "#0f766e";
+        } else {
+            info.textContent = tournament.delete_reason ||
+                "This tournament is protected from deletion.";
+            info.style.color = "#92400e";
+        }
+    }
+
+
+    // ==================================================
+    // LOAD TOURNAMENT ACTIONS
+    // ==================================================
+
+    async function loadTournamentActions() {
+
+        const data = await getJSON(
+
+            "/api/v1/tournaments/management/actions"
+
+        );
+
+
+        if (!Array.isArray(data)) {
+
+            throw new Error(
+
+                "Invalid tournament management response."
+
+            );
+
+        }
+
+
+        tournaments = data;
+
+        select.replaceChildren(
+
+            new Option("Select tournament", "")
+
+        );
+
+
+        for (const tournament of tournaments) {
+
+            const label =
+
+                `#${tournament.id} · ` +
+
+                `${tournament.name} · ` +
+
+                `${String(tournament.status).toUpperCase()}`;
+
+
+            select.add(
+
+                new Option(
+
+                    label,
+
+                    String(tournament.id)
+
+                )
+
+            );
+
+        }
+
+
+        if (!tournaments.length) {
+
+            select.replaceChildren(
+
+                new Option(
+
+                    "No tournaments available",
+
+                    ""
+
+                )
+
+            );
+
+            select.disabled = true;
+
+        }
+
+        else {
+
+            select.disabled = false;
+
+        }
+
+
+        updateButtons();
+
+    }
+
+
+    // ==================================================
+    // TOURNAMENT SELECTION
+    // ==================================================
+
+    select.addEventListener("change", () => {
+
+        displayMessage("");
+
+        updateButtons();
+
+    });
+
+
+    // ==================================================
+    // SEND DELETE OR CANCEL REQUEST
+    // ==================================================
+
+    async function performAction(action) {
+
+        if (processing || !csrfToken) {
+
+            return;
+
+        }
+
+
+        const tournament = selectedTournament();
+
+        if (!tournament) {
+
+            displayMessage(
+
+                "Select a tournament first.",
+
+                true
+
+            );
+
+            return;
+
+        }
+
+
+        const deleting = action === "delete";
+
+
+        // Check eligibility
+
+        if (deleting && !tournament.can_delete) {
+
+            displayMessage(
+
+                "This tournament cannot be deleted.",
+
+                true
+
+            );
+
+            return;
+
+        }
+
+
+        if (!deleting && !tournament.can_cancel) {
+
+            displayMessage(
+
+                "This tournament cannot be cancelled.",
+
+                true
+
+            );
+
+            return;
+
+        }
+
+
+        // ==============================================
+        // CONFIRMATION POPUP
+        // ==============================================
+
+        if (deleting) {
+            const expected = String(tournament.id);
+            const answer = window.prompt(
+                `Permanently delete "${tournament.name}" (#${expected})?\n\n` +
+                "This erases all associated bookings, assignments, results, disputes, " +
+                "screenshots, room credentials, notifications, audit records, rules, " +
+                "rounds, matches and slots. Player accounts and squads remain.\n\n" +
+                `This cannot be undone. Type ${expected} to confirm.`
+            );
+            if (answer === null) return;
+            if (answer.trim() !== expected) {
+                displayMessage("The ID did not match. Nothing was deleted.", true);
+                return;
+            }
+        } else if (!window.confirm(
+            `Cancel "${tournament.name}" (#${tournament.id})?\n\n` +
+            "Confirmed bookings and unfinished matches will be cancelled. " +
+            "History will remain until you choose Delete."
+        )) {
+            return;
+        }
+
+        // ==============================================
+        // PREVENT DUPLICATE REQUESTS
+        // ==============================================
+
+        processing = true;
+
+        select.disabled = true;
+
+        deleteButton.disabled = true;
+
+        cancelButton.disabled = true;
+
+
+        displayMessage(
+
+            deleting
+
+                ? "Deleting tournament…"
+
+                : "Cancelling tournament…"
+
+        );
+
+
+        try {
+
+            const tournamentId = encodeURIComponent(
+
+                tournament.id
+
+            );
+
+
+            const url = deleting
+
+                ? `/api/v1/tournaments/${tournamentId}`
+
+                : `/api/v1/tournaments/${tournamentId}/cancel`;
+
+
+            const response = await fetch(
+
+                url,
+
+                {
+
+                    method: deleting
+
+                        ? "DELETE"
+
+                        : "POST",
+
+                    credentials: "same-origin",
+
+                    headers: {
+
+                        "Accept": "application/json",
+
+                        "X-CSRF-Token": csrfToken
+
+                    }
+
+                }
+
+            );
+
+
+            const result = await response.json()
+
+                .catch(() => null);
+
+
+            // Session expired
+
+            if (response.status === 401) {
+
+                window.location.replace("/login");
+
+                return;
+
+            }
+
+
+            // Backend errors
+
+            if (!response.ok) {
+
+                throw new Error(
+
+                    typeof result?.detail === "string"
+
+                        ? result.detail
+
+                        : "Unable to update tournament."
+
+                );
+
+            }
+
+
+            // Validate success response
+
+            if (!result?.success) {
+
+                throw new Error(
+
+                    "Unexpected response. Refresh before retrying."
+
+                );
+
+            }
+
+
+            // ==========================================
+            // SUCCESS
+            // ==========================================
+
+            if (deleting) {
+
+                displayMessage(
+
+                    "Tournament deleted successfully."
+
+                );
+
+            }
+
+            else {
+
+                displayMessage(
+
+                    `Tournament cancelled. ` +
+
+                    `${result.cancelled_bookings} bookings and ` +
+
+                    `${result.cancelled_matches} matches cancelled.`
+
+                );
+
+            }
+
+
+            // Refresh tournament list
+
+            window.setTimeout(() => {
+
+                window.location.reload();
+
+            }, 1500);
+
+
+        }
+
+        catch (error) {
+
+            displayMessage(
+
+                error.message ||
+
+                "Tournament operation failed.",
+
+                true
+
+            );
+
+            processing = false;
+
+            select.disabled = false;
+
+            updateButtons();
+
+        }
+
+    }
+
+
+    // ==================================================
+    // DELETE BUTTON
+    // ==================================================
+
+    deleteButton.addEventListener(
+
+        "click",
+
+        () => performAction("delete")
+
+    );
+
+
+    // ==================================================
+    // CANCEL BUTTON
+    // ==================================================
+
+    cancelButton.addEventListener(
+
+        "click",
+
+        () => performAction("cancel")
+
+    );
+
+
+    // ==================================================
+    // VERIFY ADMIN SESSION
+    // ==================================================
+
+    const admin = await getJSON(
+        "/api/v1/auth/me"
+    );
+
+
+    if (
+
+        admin.role !== "admin" ||
+
+        !admin.csrf_token
+
+    ) {
+
+        throw new Error(
+
+            "Administrator login required."
+
+        );
+
+    }
+
+
+    csrfToken = admin.csrf_token;
+
+
+    // Load management options
+
+    await loadTournamentActions();
+
+}
+
+
+// ======================================================
+// INITIALIZE TOURNAMENT MANAGEMENT
+// ======================================================
+
+if (
+
+    document.body.dataset.role === "admin" &&
+
+    document.body.dataset.page === "scrims"
+
+) {
+
+    initializeTournamentManagementActions()
+
+        .catch(error => {
+
+            showError(
+
+                error.message ||
+
+                "Unable to load tournament management."
+
+            );
+
+        });
+
+}

@@ -9827,9 +9827,27 @@ async function initializeArenaAssistant() {
         "#clear-chat"
     );
 
-    const status = form.querySelector(
-        ".form-status"
+    if (!form || !input || !chat ||
+    !tournamentSelect || !sendButton || !clearButton) {
+
+    throw new Error(
+        "AI assistant HTML elements are missing. " +
+        "Please check admin-assistant.html."
     );
+
+}
+
+const status = form.querySelector(
+    ".form-status"
+);
+
+if (!status) {
+
+    throw new Error(
+        "Assistant form status element is missing."
+    );
+
+}
 
     const errorBox = document.querySelector(
         "#page-error"

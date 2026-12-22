@@ -1,19 +1,1235 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>AI assistant | ArenaAI</title><link rel="stylesheet" href="assets/style.css"><script type="module" src="assets/app.js"></script></head><body data-role="admin" data-page="assistant"><a class="skip" href="#main">Skip to content</a><div id="overlay" hidden></div><aside id="sidebar" aria-label="Workspace navigation"><div class="brand-row"><a class="brand" href="admin-dashboard.html"><svg aria-hidden="true" class="logo" viewBox="0 0 40 36" fill="currentColor"><path d="M0 34 18.1 2h4.4L40 34h-9.1L20.2 14.1 9 34Z"/><path d="m13 34 7.2-12.6L27 34z"/></svg><span>Arena<span class="accent">AI</span></span></a><button class="icon-btn side-close" id="close-sidebar" aria-label="Close sidebar"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><nav aria-label="Admin navigation">
-            <div class="workspace">Admin workspace</div>
-            <a href="admin-dashboard.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Overview</span></a>
-            <a href="admin-assistant.html" aria-current="page"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM18 2v6m-3-3h6"/></svg><span>AI assistant</span></a>
-            <div class="nav-heading">Competition</div>
-            <a href="admin-scrims.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M7 15h3"/></svg><span>Tournaments</span></a>
-            <a href="admin-rounds.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span>Rounds &amp; matches</span></a>
-            <a href="admin-slots.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM3 10h18M9 10v10m6-10v10"/></svg><span>Slot management</span></a>
-            <a href="admin-rooms.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14a6 6 0 1 0-4-4L2 18v4h4v-3h3v-2l4-3zM16 7h.01"/></svg><span>Room management</span></a>
-            <a href="admin-results.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H6q-2 0-2 2v12q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-3M9 3h6v4H9ZM8 14l3 3 5-6"/></svg><span>Match results</span></a>
-            <a href="admin-leaderboard.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v3a4 4 0 0 0 4 4M17 5h4v3a4 4 0 0 1-4 4M12 15v6M8 21h8"/></svg><span>Leaderboard</span></a>
-            <a href="admin-analytics.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M8 16v-5m5 5V4m5 12V8"/></svg><span>Analytics</span></a>
-            <div class="nav-heading">Management</div>
-            <a href="admin-teams.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M16 4a4 4 0 0 1 0 7.8M21.5 21v-2a5 5 0 0 0-3.6-4.8M12.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg><span>Teams</span></a>
-            <a href="/admin-create-user.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M19 7v6m-3-3h6"/></svg><span>Create user</span></a>
-            <a href="admin-disputes.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2ZM12 8v3M12 14h.01"/></svg><span>Disputes</span></a>
-            <a href="admin-settings.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.6 2.6 2.3 1.3 2.6-.7 2 3.5-2 2v2.6l2 2-2 3.5-2.6-.7-2.3 1.3L14 22h-4l-.6-2.6-2.3-1.3-2.6.7-2-3.5 2-2v-2.6l-2-2 2-3.5 2.6.7 2.3-1.3zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z"/></svg><span>Settings</span></a>
-        </nav><div class="sidebar-bottom"><button id="logout" class="logout"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3H4v18h6M10 12h11M17 8l4 4-4 4"/></svg> Sign out</button></div></aside><div class="shell"><header class="topbar"><div class="top-left"><button id="toggle-sidebar" class="icon-btn" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5q0-1 1-1h16q1 0 1 1v14q0 1-1 1H4q-1 0-1-1zM9 4v16"/></svg></button><span class="crumb"><span>Admin</span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><b>AI assistant</b></span></div><div class="top-right"><span id="session-name" class="account">Admin</span><span class="avatar">A</span></div></header><main id="main"><div class="page-head"><div><h1>AI assistant</h1><p>Create a validated tournament plan from natural language, then approve it.</p></div><div class="head-actions"></div></div><div id="page-error" class="alert" role="alert" hidden></div><div id="page-content"><div class="two"><section class="panel"><div class="panel-head"><div><h2>Tournament instruction</h2><p>The AI service must resolve missing dates, AM/PM and scheduling conflicts.</p></div></div><form id="ai-form" ><label>Describe the tournaments or scrims to create<textarea name="instruction" required maxlength="3000" placeholder="Create scrims tomorrow at 8 AM, 10 AM and 3 PM, 12 squads each, 3 matches per scrim."></textarea></label><div class="form-actions"><button class="btn primary" type=submit>Generate plan</button><span class="form-status" role="status"></span></div></form></section><section class="panel"><div class="panel-head"><div><h2>Proposed plan</h2></div></div><div id="ai-plan" class="empty">No plan generated. Review the proposed schedule here before approval.</div><div id="ai-actions" hidden><button class="btn primary" id="approve-plan" type="button">Approve and create</button></div></section></div></div></main><footer>© ArenaAI · Free Fire squad operations <span>All match times in IST (AM/PM)</span></footer></div><div id="toast" role="status" hidden></div></body></html>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <meta name="color-scheme" content="dark">
+
+    <title>AI Assistant | ArenaAI</title>
+
+    <!-- Existing stylesheet -->
+
+    <link rel="stylesheet"
+          href="/assets/style.css">
+
+    <!-- Existing application JavaScript -->
+
+    <script type="module"
+            src="/assets/app.js?v=assistant3"></script>
+
+
+    <style>
+
+        /* ==========================================
+           AI ASSISTANT PAGE
+        ========================================== */
+
+        #assistant-chat {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+
+            min-height: 260px;
+            max-height: 550px;
+
+            overflow-y: auto;
+            overflow-x: hidden;
+
+            padding: 20px;
+
+            background: rgba(0, 0, 0, 0.14);
+
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            border-radius: 12px;
+
+            margin-bottom: 24px;
+
+            scroll-behavior: smooth;
+        }
+
+
+        /* ==========================================
+           CHAT MESSAGES
+        ========================================== */
+
+        .assistant-message {
+            max-width: 90%;
+            min-width: 0;
+
+            padding: 16px 20px;
+
+            border-radius: 12px;
+
+            font-size: 14px;
+            line-height: 1.7;
+
+            overflow-wrap: anywhere;
+            box-sizing: border-box;
+        }
+
+        .assistant-message strong {
+            display: block;
+
+            margin-bottom: 8px;
+
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .assistant-message p {
+            margin: 0;
+
+            white-space: pre-wrap;
+        }
+
+
+        /* ==========================================
+           AI MESSAGE
+        ========================================== */
+
+        .ai-message {
+            align-self: flex-start;
+
+            background: rgba(148, 163, 184, 0.08);
+
+            border: 1px solid rgba(148, 163, 184, 0.18);
+        }
+
+        .ai-message > strong {
+            color: #5eead4;
+        }
+
+
+        /* ==========================================
+           USER MESSAGE
+        ========================================== */
+
+        .user-message {
+            align-self: flex-end;
+
+            background: rgba(20, 184, 166, 0.13);
+
+            border: 1px solid rgba(20, 184, 166, 0.28);
+        }
+
+        .user-message > strong {
+            color: #99f6e4;
+        }
+
+
+        /* ==========================================
+           SUGGESTED QUESTIONS
+        ========================================== */
+
+        .assistant-suggestions {
+            display: flex;
+            flex-wrap: wrap;
+
+            gap: 10px;
+
+            margin-top: 16px;
+            margin-bottom: 24px;
+        }
+
+        .assistant-suggestions button {
+            font-size: 13px;
+
+            transition:
+                background-color 0.2s ease,
+                border-color 0.2s ease;
+        }
+
+        .assistant-suggestions button:hover {
+            border-color: #14b8a6;
+        }
+
+
+        /* ==========================================
+           QUESTION INPUT
+        ========================================== */
+
+        #assistant-form {
+            margin-top: 20px;
+        }
+
+        #assistant-form textarea {
+            display: block;
+
+            width: 100%;
+            min-height: 110px;
+
+            margin-top: 10px;
+
+            padding: 14px;
+
+            resize: vertical;
+
+            font-family: inherit;
+            font-size: 14px;
+
+            box-sizing: border-box;
+        }
+
+        #assistant-form .form-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+
+            gap: 12px;
+
+            margin-top: 16px;
+        }
+
+        #assistant-form .form-status {
+            font-size: 13px;
+            color: #94a3b8;
+        }
+
+
+        /* ==========================================
+           ASSISTANT RESULTS TABLE
+        ========================================== */
+
+        .assistant-message .table-wrap {
+            width: 100%;
+            max-width: 100%;
+
+            overflow-x: auto;
+
+            margin-top: 16px;
+        }
+
+        .assistant-message table {
+            width: 100%;
+
+            font-size: 13px;
+
+            border-collapse: collapse;
+        }
+
+        .assistant-message th,
+        .assistant-message td {
+            padding: 12px;
+
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .assistant-message th {
+            white-space: nowrap;
+        }
+
+
+        /* ==========================================
+           RESPONSE SOURCE
+        ========================================== */
+
+        .assistant-source {
+            display: block;
+
+            margin-top: 14px;
+
+            font-size: 12px;
+
+            color: #94a3b8;
+        }
+
+
+        /* ==========================================
+           ERROR MESSAGE
+        ========================================== */
+
+        .assistant-error {
+            color: #fca5a5;
+
+            background: rgba(239, 68, 68, 0.08);
+
+            border-color: rgba(248, 113, 113, 0.3);
+        }
+
+
+        /* ==========================================
+           AI STATUS
+        ========================================== */
+
+        .assistant-badge {
+            display: inline-flex;
+            align-items: center;
+
+            gap: 6px;
+
+            padding: 6px 12px;
+
+            border-radius: 20px;
+
+            background: rgba(20, 184, 166, 0.1);
+
+            border: 1px solid rgba(20, 184, 166, 0.25);
+
+            color: #5eead4;
+
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .assistant-note {
+            margin-top: 12px;
+
+            font-size: 12px;
+            line-height: 1.6;
+
+            color: #94a3b8;
+        }
+
+
+        /* ==========================================
+           DISABLED BUTTONS
+        ========================================== */
+
+        body[data-page="assistant"] button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+
+        /* ==========================================
+           PLANNER
+        ========================================== */
+
+        #ai-form textarea {
+            width: 100%;
+            min-height: 140px;
+
+            resize: vertical;
+
+            box-sizing: border-box;
+        }
+
+
+        /* ==========================================
+           RESPONSIVE DESIGN
+        ========================================== */
+
+        @media (max-width: 760px) {
+
+            #assistant-chat {
+                padding: 12px;
+
+                min-height: 220px;
+                max-height: 450px;
+            }
+
+            .assistant-message {
+                max-width: 100%;
+
+                padding: 14px;
+            }
+
+            .assistant-suggestions {
+                gap: 8px;
+            }
+
+            .assistant-suggestions button {
+                font-size: 12px;
+            }
+
+            #assistant-form .form-actions {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            #assistant-form .btn {
+                width: 100%;
+            }
+
+            .assistant-message table {
+                font-size: 12px;
+            }
+
+            .assistant-message th,
+            .assistant-message td {
+                padding: 10px;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body data-role="admin"
+      data-page="assistant">
+
+
+    <!-- ==========================================
+         REUSABLE SVG ICON
+    ========================================== -->
+
+    {% macro icon(path) %}
+
+    <svg class="icon"
+         aria-hidden="true"
+         viewBox="0 0 24 24"
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.75"
+         stroke-linecap="round"
+         stroke-linejoin="round">
+
+        <path d="{{ path }}"></path>
+
+    </svg>
+
+    {% endmacro %}
+
+
+    <!-- ==========================================
+         SKIP NAVIGATION
+    ========================================== -->
+
+    <a class="skip" href="#main">
+
+        Skip to content
+
+    </a>
+
+
+    <!-- ==========================================
+         MOBILE OVERLAY
+    ========================================== -->
+
+    <div id="overlay" hidden></div>
+
+
+    <!-- ==========================================
+         SIDEBAR
+    ========================================== -->
+
+    <aside id="sidebar"
+           aria-label="Workspace navigation">
+
+
+        <!-- ======================================
+             BRAND LOGO
+        ====================================== -->
+
+        <div class="brand-row">
+
+            <a class="brand"
+               href="/admin-dashboard.html">
+
+                <svg aria-hidden="true"
+                     class="logo"
+                     viewBox="0 0 40 36"
+                     fill="currentColor">
+
+                    <path d="M0 34 18.1 2h4.4L40 34h-9.1L20.2 14.1 9 34Z"/>
+
+                    <path d="m13 34 7.2-12.6L27 34z"/>
+
+                </svg>
+
+                <span>
+                    Arena<span class="accent">AI</span>
+                </span>
+
+            </a>
+
+
+            <button class="icon-btn side-close"
+                    id="close-sidebar"
+                    type="button"
+                    aria-label="Close sidebar">
+
+                {{ icon("M6 6l12 12M18 6 6 18") }}
+
+            </button>
+
+        </div>
+
+
+        <!-- ======================================
+             ADMIN NAVIGATION
+        ====================================== -->
+
+        <nav aria-label="Admin navigation">
+
+            <div class="workspace">
+
+                Admin workspace
+
+            </div>
+
+
+            <!-- Overview -->
+
+            <a href="/admin-dashboard.html">
+
+                {{ icon("M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z") }}
+
+                <span>Overview</span>
+
+            </a>
+
+
+            <!-- AI Assistant -->
+
+            <a href="/admin-assistant.html"
+               aria-current="page">
+
+                {{ icon("M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM18 2v6m-3-3h6") }}
+
+                <span>AI assistant</span>
+
+            </a>
+
+
+            <!-- ==================================
+                 COMPETITION
+            ================================== -->
+
+            <div class="nav-heading">
+
+                Competition
+
+            </div>
+
+
+            <!-- Tournaments -->
+
+            <a href="/admin-scrims.html">
+
+                {{ icon("M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M7 15h3") }}
+
+                <span>Tournaments</span>
+
+            </a>
+
+
+            <!-- Rounds and Matches -->
+
+            <a href="/admin-rounds.html">
+
+                {{ icon("M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5") }}
+
+                <span>Rounds &amp; matches</span>
+
+            </a>
+
+
+            <!-- Slot Management -->
+
+            <a href="/admin-slots.html">
+
+                {{ icon("M3 4h18v16H3zM3 10h18M9 10v10m6-10v10") }}
+
+                <span>Slot management</span>
+
+            </a>
+
+
+            <!-- Room Management -->
+
+            <a href="/admin-rooms.html">
+
+                {{ icon("M14 14a6 6 0 1 0-4-4L2 18v4h4v-3h3v-2l4-3zM16 7h.01") }}
+
+                <span>Room management</span>
+
+            </a>
+
+
+            <!-- Match Results -->
+
+            <a href="/admin-results.html">
+
+                {{ icon("M9 5H6q-2 0-2 2v12q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-3M9 3h6v4H9ZM8 14l3 3 5-6") }}
+
+                <span>Match results</span>
+
+            </a>
+
+
+            <!-- Leaderboard -->
+
+            <a href="/admin-leaderboard.html">
+
+                {{ icon("M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v3a4 4 0 0 0 4 4M17 5h4v3a4 4 0 0 1-4 4M12 15v6M8 21h8") }}
+
+                <span>Leaderboard</span>
+
+            </a>
+
+
+            <!-- Analytics -->
+
+            <a href="/admin-analytics.html">
+
+                {{ icon("M3 3v18h18M8 16v-5m5 5V4m5 12V8") }}
+
+                <span>Analytics</span>
+
+            </a>
+
+
+            <!-- ==================================
+                 MANAGEMENT
+            ================================== -->
+
+            <div class="nav-heading">
+
+                Management
+
+            </div>
+
+
+            <!-- Teams -->
+
+            <a href="/admin-teams.html">
+
+                {{ icon("M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M16 4a4 4 0 0 1 0 7.8M21.5 21v-2a5 5 0 0 0-3.6-4.8M12.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z") }}
+
+                <span>Teams</span>
+
+            </a>
+
+
+            <!-- Create User -->
+
+            <a href="/admin-create-user.html">
+
+                {{ icon("M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M19 7v6m-3-3h6") }}
+
+                <span>Create user</span>
+
+            </a>
+
+
+            <!-- Disputes -->
+
+            <a href="/admin-disputes.html">
+
+                {{ icon("M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2ZM12 8v3M12 14h.01") }}
+
+                <span>Disputes</span>
+
+            </a>
+
+
+            <!-- Settings -->
+
+            <a href="/admin-settings.html">
+
+                {{ icon("M10 2h4l.6 2.6 2.3 1.3 2.6-.7 2 3.5-2 2v2.6l2 2-2 3.5-2.6-.7-2.3 1.3L14 22h-4l-.6-2.6-2.3-1.3-2.6.7-2-3.5 2-2v-2.6l-2-2 2-3.5 2.6.7 2.3-1.3zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z") }}
+
+                <span>Settings</span>
+
+            </a>
+
+        </nav>
+
+
+        <!-- ======================================
+             LOGOUT
+        ====================================== -->
+
+        <div class="sidebar-bottom">
+
+            <button id="logout"
+                    class="logout"
+                    type="button">
+
+                {{ icon("M10 3H4v18h6M10 12h11M17 8l4 4-4 4") }}
+
+                Sign out
+
+            </button>
+
+        </div>
+
+    </aside>
+
+
+    <!-- ==========================================
+         APPLICATION SHELL
+    ========================================== -->
+
+    <div class="shell">
+
+
+        <!-- ======================================
+             TOP NAVIGATION BAR
+        ====================================== -->
+
+        <header class="topbar">
+
+            <div class="top-left">
+
+                <button id="toggle-sidebar"
+                        class="icon-btn"
+                        type="button"
+                        aria-label="Toggle sidebar"
+                        aria-controls="sidebar"
+                        aria-expanded="true">
+
+                    {{ icon("M3 5q0-1 1-1h16q1 0 1 1v14q0 1-1 1H4q-1 0-1-1zM9 4v16") }}
+
+                </button>
+
+                <span class="crumb">
+
+                    <span>Admin</span>
+
+                    {{ icon("M9 6l6 6-6 6") }}
+
+                    <b>AI assistant</b>
+
+                </span>
+
+            </div>
+
+
+            <!-- Admin details -->
+
+            <div class="top-right">
+
+                <span id="session-name"
+                      class="account">
+
+                    {{ user.full_name if user else "Admin" }}
+
+                </span>
+
+                <span class="avatar">
+
+                    {{ user.full_name[:1] | upper if user and user.full_name else "A" }}
+
+                </span>
+
+            </div>
+
+        </header>
+
+
+        <!-- ======================================
+             MAIN CONTENT
+        ====================================== -->
+
+        <main id="main">
+
+
+            <!-- Page heading -->
+
+            <div class="page-head">
+
+                <div>
+
+                    <h1>AI assistant</h1>
+
+                    <p>
+                        Ask questions about tournaments,
+                        bookings, squads and match results.
+                    </p>
+
+                </div>
+
+                <div class="head-actions">
+
+                    <button class="btn secondary"
+                            id="clear-chat"
+                            type="button">
+
+                        Clear chat
+
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <!-- Error message -->
+
+            <div id="page-error"
+                 class="alert"
+                 role="alert"
+                 hidden>
+            </div>
+
+
+            <noscript>
+
+                <div class="alert" role="alert">
+
+                    Please enable JavaScript to use
+                    the AI assistant.
+
+                </div>
+
+            </noscript>
+
+
+            <!-- ==================================
+                 PAGE CONTENT
+            ================================== -->
+
+            <div id="page-content">
+
+
+                <!-- ==============================
+                     TOURNAMENT SELECTION
+                ============================== -->
+
+                <section class="panel">
+
+                    <div class="panel-head">
+
+                        <div>
+
+                            <h2>Assistant settings</h2>
+
+                            <p>
+                                Select a tournament or ask
+                                about all your tournaments.
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                    <div class="filterbar">
+
+                        <label for="assistant-tournament">
+
+                            Tournament
+
+                            <select id="assistant-tournament"
+                                    name="tournament_id">
+
+                                <option value="0">
+
+                                    All tournaments
+
+                                </option>
+
+                            </select>
+
+                        </label>
+
+                    </div>
+
+                </section>
+
+
+                <!-- ==============================
+                     AI CHAT PANEL
+                ============================== -->
+
+                <section class="panel">
+
+                    <div class="panel-head">
+
+                        <div>
+
+                            <h2>ArenaAI Assistant</h2>
+
+                            <p>
+                                Powered by Gemini and LangGraph
+                            </p>
+
+                        </div>
+
+                        <span class="assistant-badge">
+
+                            Read-only access
+
+                        </span>
+
+                    </div>
+
+
+                    <!-- ==========================
+                         CHAT HISTORY
+                    ========================== -->
+
+                    <div id="assistant-chat"
+                         role="log"
+                         aria-live="polite"
+                         aria-label="Assistant conversation">
+
+                        <div class="assistant-message ai-message">
+
+                            <strong>ArenaAI</strong>
+
+                            <p>Hello! How can I help you manage your tournaments today?</p>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- ==========================
+                         SUGGESTED QUESTIONS
+                    ========================== -->
+
+                    <h3 class="subheading">
+
+                        Suggested questions
+
+                    </h3>
+
+
+                    <div class="assistant-suggestions">
+
+
+                        <!-- Today's bookings -->
+
+                        <button class="btn secondary"
+                                type="button"
+                                data-question="How many slots were booked today?">
+
+                            Today's bookings
+
+                        </button>
+
+
+                        <!-- Highest occupancy -->
+
+                        <button class="btn secondary"
+                                type="button"
+                                data-question="Which tournament has the highest occupancy?">
+
+                            Highest occupancy
+
+                        </button>
+
+
+                        <!-- Top squads -->
+
+                        <button class="btn secondary"
+                                type="button"
+                                data-question="Which squad has the most kills?">
+
+                            Top squads
+
+                        </button>
+
+
+                        <!-- Pending disputes -->
+
+                        <button class="btn secondary"
+                                type="button"
+                                data-question="How many disputes are unresolved?">
+
+                            Pending disputes
+
+                        </button>
+
+
+                        <!-- Tomorrow's matches -->
+
+                        <button class="btn secondary"
+                                type="button"
+                                data-question="Show tomorrow's matches">
+
+                            Tomorrow's matches
+
+                        </button>
+
+
+                        <!-- Qualified squads -->
+
+                        <button class="btn secondary"
+                                type="button"
+                                data-question="Which teams qualified for later rounds?">
+
+                            Qualified squads
+
+                        </button>
+
+
+                        <!-- Low participation -->
+
+                        <button class="btn secondary"
+                                type="button"
+                                data-question="Show tournaments with low participation">
+
+                            Low participation
+
+                        </button>
+
+
+                        <!-- Tournament rules -->
+
+                        <button class="btn secondary"
+                                type="button"
+                                data-question="Show tournament rules">
+
+                            Tournament rules
+
+                        </button>
+
+
+                        <!-- Slot overview -->
+
+                        <button class="btn secondary"
+                                type="button"
+                                data-question="Show all slot bookings and occupancy">
+
+                            Slot overview
+
+                        </button>
+
+                    </div>
+
+
+                    <!-- ==========================
+                         AI QUESTION FORM
+                    ========================== -->
+
+                    <form id="assistant-form"
+                          method="post">
+
+
+                        <label for="assistant-question">
+
+                            Ask ArenaAI
+
+                        </label>
+
+
+                        <textarea id="assistant-question"
+                                  name="question"
+                                  rows="4"
+                                  minlength="2"
+                                  maxlength="3000"
+                                  placeholder="Ask a question about your tournaments..."
+                                  required></textarea>
+
+
+                        <div class="form-actions">
+
+                            <button class="btn primary"
+                                    id="send-question"
+                                    type="submit">
+
+                                Ask AI
+
+                            </button>
+
+                            <span class="form-status"
+                                  role="status"
+                                  aria-live="polite">
+                            </span>
+
+                        </div>
+
+
+                        <p class="assistant-note">
+
+                            Press Enter to send or Shift + Enter
+                            to start a new line.
+
+                        </p>
+
+                        <p class="assistant-note">
+
+                            Avoid entering passwords, room credentials
+                            or personal information in your questions.
+
+                        </p>
+
+                    </form>
+
+                </section>
+
+
+                <!-- ==============================
+                     AI TOURNAMENT PLANNER
+                     PHASE 2
+                ============================== -->
+
+                <section class="panel">
+
+                    <div class="panel-head">
+
+                        <div>
+
+                            <h2>AI tournament planner</h2>
+
+                            <p>
+                                Create tournament schedules
+                                using natural language.
+                            </p>
+
+                        </div>
+
+                        <span class="assistant-badge">
+
+                            Coming soon
+
+                        </span>
+
+                    </div>
+
+
+                    <div class="two">
+
+
+                        <!-- ======================
+                             TOURNAMENT INSTRUCTION
+                        ====================== -->
+
+                        <section class="panel">
+
+                            <div class="panel-head">
+
+                                <div>
+
+                                    <h2>
+                                        Tournament instruction
+                                    </h2>
+
+                                    <p>
+                                        Generate a proposed schedule
+                                        for administrator approval.
+                                    </p>
+
+                                </div>
+
+                            </div>
+
+
+                            <form id="ai-form"
+                                  method="post">
+
+                                <label for="ai-instruction">
+
+                                    Describe the tournaments
+                                    or scrims to create
+
+                                </label>
+
+
+                                <textarea id="ai-instruction"
+                                          name="instruction"
+                                          maxlength="3000"
+                                          rows="5"
+                                          placeholder="Create scrims tomorrow at 8 AM, 10 AM and 3 PM, 12 squads each, 3 matches per scrim."
+                                          disabled></textarea>
+
+
+                                <div class="form-actions">
+
+                                    <button class="btn primary"
+                                            type="submit"
+                                            disabled>
+
+                                        Generate plan
+
+                                    </button>
+
+                                    <span class="form-status"
+                                          role="status">
+
+                                        Coming soon
+
+                                    </span>
+
+                                </div>
+
+                            </form>
+
+                        </section>
+
+
+                        <!-- ======================
+                             PROPOSED PLAN
+                        ====================== -->
+
+                        <section class="panel">
+
+                            <div class="panel-head">
+
+                                <div>
+
+                                    <h2>Proposed plan</h2>
+
+                                </div>
+
+                            </div>
+
+
+                            <div id="ai-plan"
+                                 class="empty">
+
+                                No plan generated.
+                                Review the proposed schedule
+                                here before approval.
+
+                            </div>
+
+
+                            <div id="ai-actions"
+                                 hidden>
+
+                                <button class="btn primary"
+                                        id="approve-plan"
+                                        type="button"
+                                        disabled>
+
+                                    Approve and create
+
+                                </button>
+
+                            </div>
+
+                        </section>
+
+                    </div>
+
+                </section>
+
+            </div>
+
+        </main>
+
+
+        <!-- ======================================
+             FOOTER
+        ====================================== -->
+
+        <footer>
+
+            © ArenaAI · Free Fire squad operations
+
+            <span>
+
+                All match times in IST (AM/PM)
+
+            </span>
+
+        </footer>
+
+    </div>
+
+
+    <!-- ==========================================
+         TOAST NOTIFICATIONS
+    ========================================== -->
+
+    <div id="toast"
+         role="status"
+         aria-live="polite"
+         hidden>
+    </div>
+
+</body>
+
+</html>

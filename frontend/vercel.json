@@ -1,0 +1,59 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "mkdir -p dist && cp index.html dist/ && cp -R assets js dist/",
+  "outputDirectory": "dist",
+  "cleanUrls": false,
+  "rewrites": [
+    {
+      "source": "/login",
+      "destination": "https://arenaai-backend.onrender.com/login"
+    },
+    {
+      "source": "/register",
+      "destination": "https://arenaai-backend.onrender.com/register"
+    },
+    {
+      "source": "/login.html",
+      "destination": "https://arenaai-backend.onrender.com/login.html"
+    },
+    {
+      "source": "/register.html",
+      "destination": "https://arenaai-backend.onrender.com/register.html"
+    },
+    {
+      "source": "/auth/:path*",
+      "destination": "https://arenaai-backend.onrender.com/auth/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://arenaai-backend.onrender.com/api/:path*"
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "https://arenaai-backend.onrender.com/admin/:path*"
+    },
+    {
+      "source": "/admin-:page.html",
+      "destination": "https://arenaai-backend.onrender.com/admin-:page.html"
+    },
+    {
+      "source": "/player-:page.html",
+      "destination": "https://arenaai-backend.onrender.com/player-:page.html"
+    },
+    {
+      "source": "/player.html",
+      "destination": "https://arenaai-backend.onrender.com/player-home.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/:path((?!assets/|js/).*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    }
+  ]
+}

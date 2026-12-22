@@ -1,5 +1,12 @@
 import logging
 
+from app.config import GOOGLE_CLIENT_ID
+
+from app.services.auth_service import (
+    verify_google_token,
+    authenticate_google_user
+)
+
 from fastapi import (
     APIRouter,
     Request,
@@ -63,26 +70,47 @@ templates = Jinja2Templates(
 # RENDER HTML TEMPLATE
 # ==========================================
 
+# ======================================================
+# RENDER HTML TEMPLATE
+# ======================================================
+
 def render_page(
+
     request,
+
     page,
+
     error=None,
+
     status=200
+
 ):
 
     return templates.TemplateResponse(
-        request=request,
-        name=page,
-        context={
-            "error": error,
-            "csrf_token": get_csrf_token(request)
-        },
-        status_code=status,
-        headers={
-            "Cache-Control": "no-store"
-        }
-    )
 
+        request=request,
+
+        name=page,
+
+        context={
+
+            "error": error,
+
+            "csrf_token": get_csrf_token(request),
+
+            "google_client_id": GOOGLE_CLIENT_ID
+
+        },
+
+        status_code=status,
+
+        headers={
+
+            "Cache-Control": "no-store"
+
+        }
+
+    )
 
 # ==========================================
 # REDIRECT ACCORDING TO ROLE
@@ -520,3 +548,138 @@ def frontend_logout(
         "success": True,
         "message": "Logged out successfully."
     }
+
+# ======================================================
+# GOOGLE LOGIN
+# ======================================================
+
+@router.post("/auth/google")
+@limiter.limit("5/minute")
+def google_login(
+
+    request: Request,
+
+    credential: str = Form(
+        ...,
+        max_length=8192
+    ),
+
+    csrf_token: str = Form(...),
+
+    password: str | None = Form(
+        None,
+        max_length=128
+    ),
+
+    db: Session = Depends(get_db)
+
+):
+
+    # Verify ArenaAI CSRF token
+
+    verify_csrf(
+        request,
+        csrf_token
+    )
+
+    # Verify Google ID token
+
+    google_data = verify_google_token(
+        credential
+    )
+
+    try:
+
+        # Login or create account
+
+        user = authenticate_google_user(
+
+            db=db,
+
+            google_data=google_data,
+
+            password=password
+
+        )
+
+        # Determine dashboard using database role
+
+        if user.role == "admin":
+
+            redirect_url = "/admin-dashboard.html"
+
+        elif user.role == "player":
+
+            redirect_url = "/player-home.html"
+
+        else:
+
+            raise HTTPException(
+                status_code=403,
+                detail="Invalid account role."
+            )
+
+        user_id = user.user_id
+
+        db.commit()
+
+    except HTTPException:
+
+        db.rollback()
+
+        raise
+
+    except IntegrityError as exc:
+
+        db.rollback()
+
+        raise HTTPException(
+            status_code=409,
+            detail="Account conflict. Please sign in again."
+        ) from exc
+
+    except SQLAlchemyError as exc:
+
+        db.rollback()
+
+        logger.error(
+            "Google login database error: %s",
+            type(exc).__name__
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to complete Google login."
+        ) from exc
+
+    # Clear previous session
+
+    request.session.clear()
+
+    # Create authenticated session
+
+    request.session["user_id"] = user_id
+
+    # Generate new CSRF token
+
+    get_csrf_token(request)
+
+    return JSONResponse(
+
+        content={
+
+            "success": True,
+
+            "message": "Google login successful.",
+
+            "redirect": redirect_url
+
+        },
+
+        headers={
+
+            "Cache-Control": "no-store"
+
+        }
+
+    )

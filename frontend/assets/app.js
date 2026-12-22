@@ -6187,3 +6187,711 @@ if (
     );
 
 }
+
+
+// ======================================================
+// ADMIN TEAM MANAGEMENT
+// ======================================================
+
+async function initializeAdminTeams() {
+
+    // ==================================================
+    // PAGE ELEMENTS
+    // ==================================================
+
+    const teamList = $("#team-list");
+
+    const searchInput = $("#search");
+
+    const teamDialog = $("#team-dialog");
+
+    const teamDetail = $("#team-detail");
+
+    const sessionName = $("#session-name");
+
+    const closeButton = teamDialog.querySelector(
+        "[data-close]"
+    );
+
+
+    // ==================================================
+    // PAGE STATE
+    // ==================================================
+
+    let teams = [];
+
+    let requestVersion = 0;
+
+
+    // ==================================================
+    // CLOSE TEAM DIALOG
+    // ==================================================
+
+    closeButton.onclick = () => {
+
+        teamDialog.close();
+
+    };
+
+
+    teamDialog.addEventListener("close", () => {
+
+        requestVersion++;
+
+        teamDetail.replaceChildren();
+
+    });
+
+
+    // ==================================================
+    // FETCH CURRENT ADMIN DETAILS
+    // ==================================================
+
+    const admin = await getJSON(
+        "/api/v1/auth/me"
+    );
+
+
+    if (admin.role !== "admin") {
+
+        throw new Error(
+            "Administrator access required."
+        );
+
+    }
+
+
+    // Display admin name
+
+    if (sessionName) {
+
+        sessionName.textContent =
+
+            admin.full_name ||
+
+            admin.name ||
+
+            "Admin";
+
+    }
+
+
+    // ==================================================
+    // FETCH REGISTERED TEAMS
+    // ==================================================
+
+    async function loadTeams() {
+
+        teamList.innerHTML = `
+
+            <tr>
+
+                <td colspan="6" class="empty">
+
+                    Loading registered teams…
+
+                </td>
+
+            </tr>
+
+        `;
+
+
+        const data = await getJSON(
+            "/api/v1/teams"
+        );
+
+
+        if (!Array.isArray(data)) {
+
+            throw new Error(
+                "Invalid team information received."
+            );
+
+        }
+
+
+        teams = data;
+
+        renderTeams();
+
+    }
+
+
+    // ==================================================
+    // DISPLAY TEAM STATUS
+    // ==================================================
+
+    function teamStatus(status) {
+
+        let background;
+
+        let color;
+
+
+        if (status === "Complete") {
+
+            background = "#dcfce7";
+
+            color = "#166534";
+
+        }
+
+        else if (status === "Captain inactive") {
+
+            background = "#fee2e2";
+
+            color = "#b91c1c";
+
+        }
+
+        else {
+
+            background = "#fef3c7";
+
+            color = "#92400e";
+
+        }
+
+
+        return `
+
+            <span style="
+
+                display:inline-block;
+
+                background:${background};
+
+                color:${color};
+
+                padding:5px 10px;
+
+                border-radius:6px;
+
+                font-size:12px;
+
+                font-weight:600;
+
+            ">
+
+                ${esc(status)}
+
+            </span>
+
+        `;
+
+    }
+
+
+    // ==================================================
+    // RENDER REGISTERED TEAMS
+    // ==================================================
+
+    function renderTeams() {
+
+        const query = searchInput.value
+
+            .trim()
+
+            .toLowerCase();
+
+
+        // Search squad, captain and email
+
+        const filteredTeams = teams.filter(team => {
+
+            return [
+
+                team.name,
+
+                team.captain_name,
+
+                team.captain_email
+
+            ].some(value =>
+
+                String(value ?? "")
+
+                    .toLowerCase()
+
+                    .includes(query)
+
+            );
+
+        });
+
+
+        // No matching teams
+
+        if (!filteredTeams.length) {
+
+            teamList.innerHTML = `
+
+                <tr>
+
+                    <td colspan="6" class="empty">
+
+                        ${
+
+                            teams.length
+
+                            ? "No matching squads found."
+
+                            : "No confirmed squads yet."
+
+                        }
+
+                    </td>
+
+                </tr>
+
+            `;
+
+            return;
+
+        }
+
+
+        // Display team rows
+
+        teamList.innerHTML = filteredTeams.map(
+
+            team => `
+
+                <tr>
+
+                    <td>
+
+                        <strong>
+
+                            ${esc(team.name)}
+
+                        </strong>
+
+                    </td>
+
+
+                    <td>
+
+                        ${esc(team.captain_name)}
+
+                    </td>
+
+
+                    <td>
+
+                        ${esc(team.captain_email)}
+
+                    </td>
+
+
+                    <td>
+
+                        ${esc(team.player_count)} / 4
+
+                    </td>
+
+
+                    <td>
+
+                        ${teamStatus(team.status)}
+
+                    </td>
+
+
+                    <td>
+
+                        <button
+
+                            type="button"
+
+                            class="btn secondary"
+
+                            data-team="${esc(team.id)}">
+
+                            View roster
+
+                        </button>
+
+                    </td>
+
+                </tr>
+
+            `
+
+        ).join("");
+
+    }
+
+
+    // ==================================================
+    // SEARCH TEAMS IN REAL TIME
+    // ==================================================
+
+    searchInput.addEventListener(
+
+        "input",
+
+        renderTeams
+
+    );
+
+
+    // ==================================================
+    // OPEN TEAM ROSTER
+    // ==================================================
+
+    async function openTeamRoster(teamId) {
+
+        const currentRequest = ++requestVersion;
+
+
+        teamDetail.innerHTML = `
+
+            <div class="empty">
+
+                Loading squad details…
+
+            </div>
+
+        `;
+
+
+        if (!teamDialog.open) {
+
+            teamDialog.showModal();
+
+        }
+
+
+        try {
+
+            // Fetch selected team information
+
+            const team = await getJSON(
+
+                "/api/v1/teams/" +
+
+                encodeURIComponent(teamId)
+
+            );
+
+
+            // Ignore outdated responses
+
+            if (
+
+                currentRequest !== requestVersion ||
+
+                !teamDialog.open
+
+            ) {
+
+                return;
+
+            }
+
+
+            const players = Array.isArray(team.players)
+
+                ? team.players
+
+                : [];
+
+
+            // ==========================================
+            // GENERATE PLAYER ROWS
+            // ==========================================
+
+            const playerRows = players.map(
+
+                player => `
+
+                    <tr>
+
+                        <td>
+
+                            ${esc(player.number)}
+
+                        </td>
+
+
+                        <td>
+
+                            <strong>
+
+                                ${esc(player.name)}
+
+                            </strong>
+
+                        </td>
+
+
+                        <td>
+
+                            ${esc(player.uid)}
+
+                        </td>
+
+
+                        <td>
+
+                            ${esc(player.email)}
+
+                        </td>
+
+
+                        <td>
+
+                            ${
+
+                                player.role === "captain"
+
+                                ? "Captain"
+
+                                : "Player"
+
+                            }
+
+                        </td>
+
+                    </tr>
+
+                `
+
+            ).join("");
+
+
+            // ==========================================
+            // DISPLAY SQUAD INFORMATION
+            // ==========================================
+
+            teamDetail.innerHTML = `
+
+                <div style="margin-bottom:24px;">
+
+                    <h3 style="margin-bottom:12px;">
+
+                        ${esc(team.name)}
+
+                    </h3>
+
+
+                    <p>
+
+                        <strong>Captain</strong>
+
+                        ${esc(team.captain_name)}
+
+                    </p>
+
+
+                    <p>
+
+                        <strong>Email</strong>
+
+                        ${esc(team.captain_email)}
+
+                    </p>
+
+
+                    <p>
+
+                        <strong>Total players</strong>
+
+                        ${esc(team.player_count)} / 4
+
+                    </p>
+
+
+                    <p>
+
+                        <strong>Status</strong>
+
+                        ${teamStatus(team.status)}
+
+                    </p>
+
+                </div>
+
+
+                <h3 style="margin-bottom:16px;">
+
+                    Squad members
+
+                </h3>
+
+
+                <div class="table-wrap">
+
+                    <table>
+
+                        <thead>
+
+                            <tr>
+
+                                <th>No.</th>
+
+                                <th>Player name</th>
+
+                                <th>Free Fire UID</th>
+
+                                <th>Email</th>
+
+                                <th>Role</th>
+
+                            </tr>
+
+                        </thead>
+
+
+                        <tbody>
+
+                            ${
+
+                                playerRows ||
+
+                                `
+
+                                    <tr>
+
+                                        <td
+
+                                            colspan="5"
+
+                                            class="empty">
+
+                                            No players added yet.
+
+                                        </td>
+
+                                    </tr>
+
+                                `
+
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            `;
+
+        }
+
+        catch (error) {
+
+            if (currentRequest === requestVersion) {
+
+                teamDetail.textContent =
+
+                    error.message ||
+
+                    "Unable to load squad details.";
+
+            }
+
+        }
+
+    }
+
+
+    // ==================================================
+    // VIEW ROSTER BUTTON
+    // ==================================================
+
+    teamList.addEventListener(
+
+        "click",
+
+        async event => {
+
+            const button = event.target.closest(
+
+                "[data-team]"
+
+            );
+
+
+            if (!button) {
+
+                return;
+
+            }
+
+
+            const teamId = button.dataset.team;
+
+
+            if (!teamId) {
+
+                return;
+
+            }
+
+
+            await openTeamRoster(teamId);
+
+        }
+
+    );
+
+
+    // ==================================================
+    // INITIAL PAGE LOAD
+    // ==================================================
+
+    await loadTeams();
+
+}
+
+
+// ======================================================
+// INITIALIZE ADMIN TEAMS PAGE
+// ======================================================
+
+if (
+
+    document.body.dataset.role === "admin" &&
+
+    document.body.dataset.page === "teams"
+
+) {
+
+    initializeAdminTeams().catch(error => {
+
+        showError(
+
+            error.message ||
+
+            "Unable to load registered teams."
+
+        );
+
+
+        const teamList = $("#team-list");
+
+
+        if (teamList) {
+
+            teamList.innerHTML = `
+
+                <tr>
+
+                    <td colspan="6" class="empty">
+
+                        Unable to load teams.
+
+                    </td>
+
+                </tr>
+
+            `;
+
+        }
+
+    });
+
+}

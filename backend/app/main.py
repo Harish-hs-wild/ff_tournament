@@ -30,7 +30,8 @@ from app.routers import (
     player_team,
     admin_dashboard,
     rooms,
-    result
+    result,
+    admin_teams
 )
 
 from app.utils.security import (
@@ -114,6 +115,10 @@ app.include_router(rooms.router)
 
 
 app.include_router(result.router)
+
+# Admin team management
+
+app.include_router(admin_teams.router)
 
 # Public homepage
 

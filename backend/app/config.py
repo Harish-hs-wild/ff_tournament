@@ -73,3 +73,7 @@ EMAIL_MAX_ATTEMPTS = max(
     1,
     int(os.getenv("EMAIL_MAX_ATTEMPTS", "5"))
 )
+
+# Google Authentication
+
+GOOGLE_CLIENT_ID = os.environ["GOOGLE_CLIENT_ID"]

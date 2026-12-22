@@ -12,6 +12,14 @@
 
     <link rel="stylesheet" href="/assets/style.css">
 
+    <!-- Google Identity Services -->
+
+    <script
+        src="https://accounts.google.com/gsi/client"
+        async
+        defer>
+    </script>
+
     <style>
 
         .auth-card {
@@ -61,6 +69,11 @@
             margin-top: 24px;
         }
 
+        .auth-card button:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
         .auth-footer {
             text-align: center;
             margin-top: 24px;
@@ -86,19 +99,165 @@
             text-align: center;
         }
 
+        /* ==========================================
+           GOOGLE LOGIN DIVIDER
+        ========================================== */
+
+        .login-divider {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin: 24px 0;
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .login-divider::before,
+        .login-divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: #e2e8f0;
+        }
+
+        /* ==========================================
+           GOOGLE LOGIN BUTTON
+        ========================================== */
+
+        .google-login-container {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 44px;
+        }
+
+        .google-login-container.is-loading {
+            pointer-events: none;
+            opacity: 0.6;
+        }
+
+        /* ==========================================
+           GOOGLE LOGIN STATUS
+        ========================================== */
+
+        .google-status {
+            margin-top: 14px;
+            text-align: center;
+            font-size: 14px;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+        }
+
+        .google-status:empty {
+            display: none;
+        }
+
+        .google-status.success {
+            color: #0f766e;
+        }
+
+        .google-status.error {
+            background: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            padding: 12px;
+            border-radius: 6px;
+        }
+
+        .google-status.info {
+            background: #f0fdfa;
+            color: #115e59;
+            border: 1px solid #99f6e4;
+            padding: 12px;
+            border-radius: 6px;
+        }
+
+        /* ==========================================
+           GOOGLE ACCOUNT LINKING
+        ========================================== */
+
+        .google-link-form {
+            margin-top: 20px;
+            padding: 18px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #f8fafc;
+        }
+
+        .google-link-form h3 {
+            margin: 0 0 8px;
+            font-size: 16px;
+        }
+
+        .google-link-form p {
+            font-size: 13px;
+            color: #64748b;
+            margin: 0;
+            line-height: 1.6;
+        }
+
+        .google-link-form .cancel-button {
+            margin-top: 10px;
+            background: #ffffff;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
+
+        .google-link-form .cancel-button:hover {
+            background: #f1f5f9;
+        }
+
+        .auth-card [hidden] {
+            display: none !important;
+        }
+
+        /* ==========================================
+           MOBILE RESPONSIVE
+        ========================================== */
+
+        @media (max-width: 480px) {
+
+            .auth-card {
+                margin: 30px auto;
+                padding: 22px;
+            }
+
+            .auth-card h1 {
+                font-size: 25px;
+            }
+
+            .auth-description {
+                font-size: 14px;
+            }
+
+            .google-link-form {
+                padding: 14px;
+            }
+
+        }
+
     </style>
 
 </head>
+
 
 <body data-page="login"
       data-role="public"
       class="public">
 
+    <!-- ==========================================
+         HEADER
+    ========================================== -->
+
     <header class="public-header">
 
         <a class="brand" href="/">
+
             <span class="logo">A</span>
+
             Arena<span class="accent">AI</span>
+
         </a>
 
         <a class="text-link" href="/">
@@ -106,6 +265,11 @@
         </a>
 
     </header>
+
+
+    <!-- ==========================================
+         MAIN CONTENT
+    ========================================== -->
 
     <main class="public-main">
 
@@ -117,21 +281,39 @@
                 Sign in to your ArenaAI account.
             </p>
 
+
+            <!-- ==================================
+                 BACKEND ERROR MESSAGE
+            ================================== -->
+
             {% if error %}
 
-                <div class="auth-error" role="alert">
+                <div class="auth-error"
+                     id="login-error"
+                     role="alert">
+
                     {{ error }}
+
                 </div>
 
             {% endif %}
 
-            <form action="/auth/login" method="POST">
+
+            <!-- ==================================
+                 EMAIL AND PASSWORD LOGIN
+            ================================== -->
+
+            <form id="login-form"
+                  action="/auth/login"
+                  method="POST">
 
                 <!-- CSRF protection -->
 
                 <input type="hidden"
+                       id="csrf-token"
                        name="csrf_token"
                        value="{{ csrf_token }}">
+
 
                 <!-- Email -->
 
@@ -147,6 +329,7 @@
                        maxlength="254"
                        required>
 
+
                 <!-- Password -->
 
                 <label for="password">
@@ -161,14 +344,108 @@
                        maxlength="128"
                        required>
 
-                <!-- Submit -->
+
+                <!-- Sign In Button -->
 
                 <button class="btn primary"
+                        id="login-button"
                         type="submit">
+
                     Sign In
+
                 </button>
 
             </form>
+
+
+            <!-- ==================================
+                 GOOGLE LOGIN
+            ================================== -->
+
+            {% if google_client_id %}
+
+                <div class="login-divider">
+
+                    <span>OR</span>
+
+                </div>
+
+
+                <!-- Google Sign-In Button -->
+
+                <div class="google-login-container"
+                     id="google-login-button">
+
+                </div>
+
+
+                <!-- Google Status Message -->
+
+                <div class="google-status"
+                     id="google-status"
+                     role="status"
+                     aria-live="polite">
+
+                </div>
+
+
+                <!-- ==============================
+                     EXISTING ACCOUNT LINKING
+                ============================== -->
+
+                <form id="google-link-form"
+                      class="google-link-form"
+                      action="/auth/google"
+                      method="POST"
+                      hidden>
+
+                    <h3>Link your Google account</h3>
+
+                    <p>
+                        Your email is already registered
+                        with ArenaAI. Enter your existing
+                        ArenaAI password to connect your
+                        Google account.
+                    </p>
+
+
+                    <label for="google-link-password">
+                        ArenaAI password
+                    </label>
+
+                    <input type="password"
+                           id="google-link-password"
+                           placeholder="Enter your ArenaAI password"
+                           autocomplete="current-password"
+                           maxlength="128"
+                           required>
+
+
+                    <button type="submit"
+                            class="btn primary"
+                            id="google-link-button">
+
+                        Link Google and sign in
+
+                    </button>
+
+
+                    <button type="button"
+                            class="btn cancel-button"
+                            id="google-cancel-button">
+
+                        Cancel
+
+                    </button>
+
+                </form>
+
+            {% endif %}
+
+
+            <!-- ==================================
+                 REGISTRATION LINK
+            ================================== -->
 
             <p class="auth-footer">
 
@@ -180,13 +457,826 @@
 
             </p>
 
+
+            <!-- ==================================
+                 SECURITY NOTE
+            ================================== -->
+
             <div class="security-note">
+
                 Secure access for administrators and players.
+
             </div>
 
         </section>
 
     </main>
+
+
+    <!-- ==========================================
+         NORMAL LOGIN SCRIPT
+    ========================================== -->
+
+    <script>
+
+        (() => {
+
+            const loginForm = document.getElementById(
+                "login-form"
+            );
+
+            const loginButton = document.getElementById(
+                "login-button"
+            );
+
+
+            // Prevent duplicate submissions
+
+            loginForm.addEventListener(
+                "submit",
+                event => {
+
+                    if (loginButton.disabled) {
+
+                        event.preventDefault();
+
+                        return;
+                    }
+
+                    loginButton.disabled = true;
+
+                    loginButton.textContent = "Signing in…";
+
+                }
+            );
+
+
+            // Restore button when navigating back
+
+            window.addEventListener(
+                "pageshow",
+                () => {
+
+                    loginButton.disabled = false;
+
+                    loginButton.textContent = "Sign In";
+
+                }
+            );
+
+        })();
+
+    </script>
+
+
+    <!-- ==========================================
+         GOOGLE AUTHENTICATION SCRIPT
+    ========================================== -->
+
+    {% if google_client_id %}
+
+    <script>
+
+        (() => {
+
+            // ======================================
+            // GOOGLE CONFIGURATION
+            // ======================================
+
+            const GOOGLE_CLIENT_ID =
+                {{ google_client_id | tojson }};
+
+            const CSRF_TOKEN =
+                document.getElementById(
+                    "csrf-token"
+                ).value;
+
+
+            // ======================================
+            // ELEMENTS
+            // ======================================
+
+            const googleButton =
+                document.getElementById(
+                    "google-login-button"
+                );
+
+            const googleStatus =
+                document.getElementById(
+                    "google-status"
+                );
+
+            const linkForm =
+                document.getElementById(
+                    "google-link-form"
+                );
+
+            const linkPassword =
+                document.getElementById(
+                    "google-link-password"
+                );
+
+            const linkButton =
+                document.getElementById(
+                    "google-link-button"
+                );
+
+            const cancelButton =
+                document.getElementById(
+                    "google-cancel-button"
+                );
+
+            const loginButton =
+                document.getElementById(
+                    "login-button"
+                );
+
+
+            // ======================================
+            // STATE
+            // ======================================
+
+            let pendingCredential = null;
+
+            let loading = false;
+
+            let redirecting = false;
+
+
+            // ======================================
+            // DISPLAY STATUS MESSAGE
+            // ======================================
+
+            function showMessage(
+
+                message,
+
+                type = "info"
+
+            ) {
+
+                googleStatus.className =
+                    "google-status";
+
+                googleStatus.textContent = message;
+
+                if (message) {
+
+                    googleStatus.classList.add(type);
+
+                }
+
+            }
+
+
+            // ======================================
+            // LOADING STATE
+            // ======================================
+
+            function setLoading(state) {
+
+                loading = state;
+
+                googleButton.classList.toggle(
+                    "is-loading",
+                    state
+                );
+
+                googleButton.setAttribute(
+                    "aria-busy",
+                    String(state)
+                );
+
+                googleButton.inert = state;
+
+                loginButton.disabled = state;
+
+                linkButton.disabled = state;
+
+                linkPassword.disabled = state;
+
+                cancelButton.disabled = state;
+
+                linkButton.textContent = state
+
+                    ? "Verifying…"
+
+                    : "Link Google and sign in";
+
+            }
+
+
+            // ======================================
+            // RESET GOOGLE ACCOUNT LINKING
+            // ======================================
+
+            function resetGoogleLogin() {
+
+                pendingCredential = null;
+
+                linkPassword.value = "";
+
+                linkForm.hidden = true;
+
+                showMessage("");
+
+            }
+
+
+            // ======================================
+            // GOOGLE LOGIN API REQUEST
+            // ======================================
+
+            async function loginWithGoogle(
+
+                credential,
+
+                password = null
+
+            ) {
+
+                if (loading || redirecting) {
+
+                    return;
+
+                }
+
+                if (!credential) {
+
+                    showMessage(
+
+                        "Google credential is missing. Please try again.",
+
+                        "error"
+
+                    );
+
+                    return;
+
+                }
+
+                setLoading(true);
+
+                showMessage(
+
+                    "Signing in with Google…",
+
+                    "info"
+
+                );
+
+
+                try {
+
+                    // Prepare request data
+
+                    const formData = new FormData();
+
+                    formData.append(
+
+                        "credential",
+
+                        credential
+
+                    );
+
+                    formData.append(
+
+                        "csrf_token",
+
+                        CSRF_TOKEN
+
+                    );
+
+
+                    // Existing account verification
+
+                    if (password !== null) {
+
+                        formData.append(
+
+                            "password",
+
+                            password
+
+                        );
+
+                    }
+
+
+                    // Send request to FastAPI
+
+                    const response = await fetch(
+
+                        "/auth/google",
+
+                        {
+
+                            method: "POST",
+
+                            credentials: "same-origin",
+
+                            headers: {
+
+                                "Accept": "application/json"
+
+                            },
+
+                            body: formData
+
+                        }
+
+                    );
+
+
+                    // Read response
+
+                    const data = await response.json()
+
+                        .catch(() => null);
+
+
+                    // ==================================
+                    // EXISTING ACCOUNT FOUND
+                    // ==================================
+
+                    if (
+
+                        response.status === 409 &&
+
+                        data?.detail?.code ===
+                            "PASSWORD_REQUIRED"
+
+                    ) {
+
+                        pendingCredential = credential;
+
+                        linkForm.hidden = false;
+
+                        showMessage(
+
+                            "Existing account found. Confirm your password.",
+
+                            "info"
+
+                        );
+
+                        requestAnimationFrame(() => {
+
+                            linkPassword.focus();
+
+                        });
+
+                        return;
+
+                    }
+
+
+                    // ==================================
+                    // RATE LIMIT
+                    // ==================================
+
+                    if (response.status === 429) {
+
+                        showMessage(
+
+                            "Too many login attempts. Please try again later.",
+
+                            "error"
+
+                        );
+
+                        return;
+
+                    }
+
+
+                    // ==================================
+                    // BACKEND ERROR
+                    // ==================================
+
+                    if (!response.ok) {
+
+                        const message =
+
+                            typeof data?.detail === "string"
+
+                                ? data.detail
+
+                                : "Google login failed. Please try again.";
+
+                        throw new Error(message);
+
+                    }
+
+
+                    // ==================================
+                    // VALIDATE SUCCESS RESPONSE
+                    // ==================================
+
+                    if (
+
+                        !data?.success ||
+
+                        !data?.redirect
+
+                    ) {
+
+                        throw new Error(
+
+                            "Invalid login response. Please try again."
+
+                        );
+
+                    }
+
+
+                    // Allow only known dashboard URLs
+
+                    const allowedRedirects = [
+
+                        "/admin-dashboard.html",
+
+                        "/player-home.html"
+
+                    ];
+
+                    if (
+
+                        !allowedRedirects.includes(
+                            data.redirect
+                        )
+
+                    ) {
+
+                        throw new Error(
+
+                            "Invalid dashboard redirect."
+
+                        );
+
+                    }
+
+
+                    // ==================================
+                    // LOGIN SUCCESSFUL
+                    // ==================================
+
+                    redirecting = true;
+
+                    pendingCredential = null;
+
+                    linkPassword.value = "";
+
+                    linkForm.hidden = true;
+
+                    showMessage(
+
+                        "Login successful. Redirecting…",
+
+                        "success"
+
+                    );
+
+
+                    // Redirect according to account role
+
+                    window.location.replace(
+
+                        data.redirect
+
+                    );
+
+                }
+
+                catch (error) {
+
+                    showMessage(
+
+                        error.message ||
+
+                        "Unable to sign in with Google.",
+
+                        "error"
+
+                    );
+
+                }
+
+                finally {
+
+                    if (!redirecting) {
+
+                        setLoading(false);
+
+                    }
+
+                }
+
+            }
+
+
+            // ======================================
+            // GOOGLE CALLBACK
+            // ======================================
+
+            function handleGoogleLogin(response) {
+
+                if (
+
+                    loading ||
+
+                    redirecting ||
+
+                    loginButton.disabled
+
+                ) {
+
+                    return;
+
+                }
+
+                if (!response?.credential) {
+
+                    showMessage(
+
+                        "Google authentication failed.",
+
+                        "error"
+
+                    );
+
+                    return;
+
+                }
+
+                resetGoogleLogin();
+
+
+                // Hide previous normal login error
+
+                const loginError =
+                    document.getElementById(
+                        "login-error"
+                    );
+
+                if (loginError) {
+
+                    loginError.hidden = true;
+
+                }
+
+
+                // Send Google credential to FastAPI
+
+                loginWithGoogle(
+
+                    response.credential
+
+                );
+
+            }
+
+
+            // ======================================
+            // LINK EXISTING ARENAAI ACCOUNT
+            // ======================================
+
+            linkForm.addEventListener(
+
+                "submit",
+
+                event => {
+
+                    event.preventDefault();
+
+                    if (loading || redirecting) {
+
+                        return;
+
+                    }
+
+                    if (!pendingCredential) {
+
+                        resetGoogleLogin();
+
+                        showMessage(
+
+                            "Please select your Google account again.",
+
+                            "error"
+
+                        );
+
+                        return;
+
+                    }
+
+                    if (!linkForm.reportValidity()) {
+
+                        return;
+
+                    }
+
+                    const password = linkPassword.value;
+
+                    linkPassword.value = "";
+
+                    loginWithGoogle(
+
+                        pendingCredential,
+
+                        password
+
+                    );
+
+                }
+
+            );
+
+
+            // ======================================
+            // CANCEL ACCOUNT LINKING
+            // ======================================
+
+            cancelButton.addEventListener(
+
+                "click",
+
+                () => {
+
+                    if (loading) {
+
+                        return;
+
+                    }
+
+                    resetGoogleLogin();
+
+                }
+
+            );
+
+
+            // ======================================
+            // INITIALIZE GOOGLE SIGN-IN BUTTON
+            // ======================================
+
+            window.addEventListener(
+
+                "load",
+
+                () => {
+
+                    if (!window.google?.accounts?.id) {
+
+                        showMessage(
+
+                            "Unable to load Google Sign-In. "
+
+                            + "Please refresh or use email login.",
+
+                            "error"
+
+                        );
+
+                        return;
+
+                    }
+
+                    if (!GOOGLE_CLIENT_ID) {
+
+                        showMessage(
+
+                            "Google login is not configured.",
+
+                            "error"
+
+                        );
+
+                        return;
+
+                    }
+
+
+                    try {
+
+                        // Initialize Google Identity Services
+
+                        google.accounts.id.initialize({
+
+                            client_id: GOOGLE_CLIENT_ID,
+
+                            callback: handleGoogleLogin,
+
+                            auto_select: false,
+
+                            ux_mode: "popup"
+
+                        });
+
+
+                        // Calculate responsive button width
+
+                        const buttonWidth = Math.min(
+
+                            400,
+
+                            Math.floor(
+                                googleButton.clientWidth
+                            ) || 300
+
+                        );
+
+
+                        // Render official Google button
+
+                        google.accounts.id.renderButton(
+
+                            googleButton,
+
+                            {
+
+                                type: "standard",
+
+                                theme: "outline",
+
+                                size: "large",
+
+                                text: "signin_with",
+
+                                shape: "rectangular",
+
+                                logo_alignment: "left",
+
+                                width: String(buttonWidth)
+
+                            }
+
+                        );
+
+                    }
+
+                    catch (error) {
+
+                        showMessage(
+
+                            "Unable to initialize Google Sign-In.",
+
+                            "error"
+
+                        );
+
+                    }
+
+                }
+
+            );
+
+
+            // ======================================
+            // CLEAR TEMPORARY CREDENTIALS
+            // ======================================
+
+            window.addEventListener(
+
+                "pagehide",
+
+                () => {
+
+                    pendingCredential = null;
+
+                    linkPassword.value = "";
+
+                }
+
+            );
+
+            window.addEventListener(
+
+                "pageshow",
+
+                event => {
+
+                    if (event.persisted) {
+
+                        redirecting = false;
+
+                        setLoading(false);
+
+                        resetGoogleLogin();
+
+                    }
+
+                }
+
+            );
+
+        })();
+
+    </script>
+
+    {% endif %}
 
 </body>
 

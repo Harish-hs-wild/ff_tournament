@@ -7,13 +7,17 @@ from sqlalchemy import (
 )
 
 from sqlalchemy.orm import Mapped, mapped_column
+
 from app.database import Base
 
 
 class User(Base):
 
     __tablename__ = "users"
-    __table_args__ = {"schema": "arenaai"}
+
+    __table_args__ = {
+        "schema": "arenaai"
+    }
 
     user_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -31,17 +35,25 @@ class User(Base):
         nullable=False
     )
 
-    password_hash: Mapped[str] = mapped_column(
+    password_hash: Mapped[str | None] = mapped_column(
         Text,
-        nullable=False
+        nullable=True
+    )
+
+    google_id: Mapped[str | None] = mapped_column(
+        String(255),
+        unique=True,
+        nullable=True
     )
 
     role: Mapped[str] = mapped_column(
         String(20),
-        default="player"
+        default="player",
+        nullable=False
     )
 
     is_active: Mapped[bool] = mapped_column(
         Boolean,
-        default=True
+        default=True,
+        nullable=False
     )

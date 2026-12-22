@@ -1,207 +1,1615 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
+
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
     <meta name="color-scheme" content="dark">
+
     <title>Create user | ArenaAI</title>
+
     <link rel="stylesheet" href="/assets/style.css">
-    
+
+    <style>
+
+        #feedback {
+            margin-top: 18px;
+            font-size: 14px;
+            line-height: 1.6;
+            overflow-wrap: anywhere;
+        }
+
+        #feedback:empty {
+            display: none;
+        }
+
+        #feedback.success {
+            color: var(--accent, #22c55e);
+        }
+
+        #feedback.error {
+            color: #f87171;
+        }
+
+        #approval[hidden] {
+            display: none !important;
+        }
+
+        #create:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        .password-toggle {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .password-toggle input,
+        #grant {
+            width: auto;
+            flex-shrink: 0;
+        }
+
+    </style>
+
 </head>
+
+
 <body data-role="admin" data-page="create-user">
-    <a class="skip" href="#main">Skip to content</a>
+
+
+    <!-- ==========================================
+         REUSABLE SVG ICON
+    ========================================== -->
+
+    {% macro icon(path) %}
+        <svg class="icon"
+             aria-hidden="true"
+             viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="1.75"
+             stroke-linecap="round"
+             stroke-linejoin="round">
+
+            <path d="{{ path }}"/>
+
+        </svg>
+    {% endmacro %}
+
+
+    <!-- ==========================================
+         SKIP CONTENT
+    ========================================== -->
+
+    <a class="skip" href="#main">
+
+        Skip to content
+
+    </a>
+
+
     <div id="overlay" hidden></div>
 
-    <aside id="sidebar" aria-label="Workspace navigation">
+
+    <!-- ==========================================
+         SIDEBAR
+    ========================================== -->
+
+    <aside id="sidebar"
+           aria-label="Workspace navigation">
+
+
         <div class="brand-row">
-            <a class="brand" href="/admin-dashboard.html"><svg aria-hidden="true" class="logo" viewBox="0 0 40 36" fill="currentColor"><path d="M0 34 18.1 2h4.4L40 34h-9.1L20.2 14.1 9 34Z"/><path d="m13 34 7.2-12.6L27 34z"/></svg><span>Arena<span class="accent">AI</span></span></a>
-            <button class="icon-btn side-close" id="close-sidebar" type="button" aria-label="Close sidebar"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+
+            <a class="brand"
+               href="/admin-dashboard.html">
+
+                <svg aria-hidden="true"
+                     class="logo"
+                     viewBox="0 0 40 36"
+                     fill="currentColor">
+
+                    <path d="M0 34 18.1 2h4.4L40 34h-9.1L20.2 14.1 9 34Z"/>
+
+                    <path d="m13 34 7.2-12.6L27 34z"/>
+
+                </svg>
+
+                <span>
+                    Arena<span class="accent">AI</span>
+                </span>
+
+            </a>
+
+
+            <button class="icon-btn side-close"
+                    id="close-sidebar"
+                    type="button"
+                    aria-label="Close sidebar">
+
+                {{ icon("M6 6l12 12M18 6 6 18") }}
+
+            </button>
+
         </div>
+
+
+        <!-- ======================================
+             ADMIN NAVIGATION
+        ====================================== -->
+
         <nav aria-label="Admin navigation">
-            <div class="workspace">Admin workspace</div>
-            <a href="/admin-dashboard.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Overview</span></a>
-            <a href="/admin-assistant.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM18 2v6m-3-3h6"/></svg><span>AI assistant</span></a>
-            <div class="nav-heading">Competition</div>
-            <a href="/admin-scrims.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M7 15h3"/></svg><span>Tournaments</span></a>
-            <a href="/admin-rounds.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span>Rounds &amp; matches</span></a>
-            <a href="/admin-slots.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM3 10h18M9 10v10m6-10v10"/></svg><span>Slot management</span></a>
-            <a href="/admin-rooms.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14a6 6 0 1 0-4-4L2 18v4h4v-3h3v-2l4-3zM16 7h.01"/></svg><span>Room management</span></a>
-            <a href="/admin-results.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H6q-2 0-2 2v12q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-3M9 3h6v4H9ZM8 14l3 3 5-6"/></svg><span>Match results</span></a>
-            <a href="/admin-leaderboard.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v3a4 4 0 0 0 4 4M17 5h4v3a4 4 0 0 1-4 4M12 15v6M8 21h8"/></svg><span>Leaderboard</span></a>
-            <a href="/admin-analytics.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M8 16v-5m5 5V4m5 12V8"/></svg><span>Analytics</span></a>
-            <div class="nav-heading">Management</div>
-            <a href="/admin-teams.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M16 4a4 4 0 0 1 0 7.8M21.5 21v-2a5 5 0 0 0-3.6-4.8M12.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg><span>Teams</span></a>
-            <a href="/admin-create-user.html" aria-current="page"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M19 7v6m-3-3h6"/></svg><span>Create user</span></a>
-            <a href="/admin-disputes.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2ZM12 8v3M12 14h.01"/></svg><span>Disputes</span></a>
-            <a href="/admin-settings.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4l.6 2.6 2.3 1.3 2.6-.7 2 3.5-2 2v2.6l2 2-2 3.5-2.6-.7-2.3 1.3L14 22h-4l-.6-2.6-2.3-1.3-2.6.7-2-3.5 2-2v-2.6l-2-2 2-3.5 2.6.7 2.3-1.3zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z"/></svg><span>Settings</span></a>
+
+
+            <div class="workspace">
+
+                Admin workspace
+
+            </div>
+
+
+            <!-- Overview -->
+
+            <a href="/admin-dashboard.html">
+
+                {{ icon("M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z") }}
+
+                <span>Overview</span>
+
+            </a>
+
+
+            <!-- AI assistant -->
+
+            <a href="/admin-assistant.html">
+
+                {{ icon("M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM18 2v6m-3-3h6") }}
+
+                <span>AI assistant</span>
+
+            </a>
+
+
+            <div class="nav-heading">
+
+                Competition
+
+            </div>
+
+
+            <!-- Tournaments -->
+
+            <a href="/admin-scrims.html">
+
+                {{ icon("M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18M7 15h3") }}
+
+                <span>Tournaments</span>
+
+            </a>
+
+
+            <!-- Rounds and matches -->
+
+            <a href="/admin-rounds.html">
+
+                {{ icon("M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5") }}
+
+                <span>Rounds &amp; matches</span>
+
+            </a>
+
+
+            <!-- Slot management -->
+
+            <a href="/admin-slots.html">
+
+                {{ icon("M3 4h18v16H3zM3 10h18M9 10v10m6-10v10") }}
+
+                <span>Slot management</span>
+
+            </a>
+
+
+            <!-- Room management -->
+
+            <a href="/admin-rooms.html">
+
+                {{ icon("M14 14a6 6 0 1 0-4-4L2 18v4h4v-3h3v-2l4-3zM16 7h.01") }}
+
+                <span>Room management</span>
+
+            </a>
+
+
+            <!-- Match results -->
+
+            <a href="/admin-results.html">
+
+                {{ icon("M9 5H6q-2 0-2 2v12q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-3M9 3h6v4H9ZM8 14l3 3 5-6") }}
+
+                <span>Match results</span>
+
+            </a>
+
+
+            <!-- Leaderboard -->
+
+            <a href="/admin-leaderboard.html">
+
+                {{ icon("M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v3a4 4 0 0 0 4 4M17 5h4v3a4 4 0 0 1-4 4M12 15v6M8 21h8") }}
+
+                <span>Leaderboard</span>
+
+            </a>
+
+
+            <!-- Analytics -->
+
+            <a href="/admin-analytics.html">
+
+                {{ icon("M3 3v18h18M8 16v-5m5 5V4m5 12V8") }}
+
+                <span>Analytics</span>
+
+            </a>
+
+
+            <div class="nav-heading">
+
+                Management
+
+            </div>
+
+
+            <!-- Teams -->
+
+            <a href="/admin-teams.html">
+
+                {{ icon("M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M16 4a4 4 0 0 1 0 7.8M21.5 21v-2a5 5 0 0 0-3.6-4.8M12.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z") }}
+
+                <span>Teams</span>
+
+            </a>
+
+
+            <!-- Create user -->
+
+            <a href="/admin-create-user.html"
+               aria-current="page">
+
+                {{ icon("M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M19 7v6m-3-3h6") }}
+
+                <span>Create user</span>
+
+            </a>
+
+
+            <!-- Disputes -->
+
+            <a href="/admin-disputes.html">
+
+                {{ icon("M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2ZM12 8v3M12 14h.01") }}
+
+                <span>Disputes</span>
+
+            </a>
+
+
+            <!-- Settings -->
+
+            <a href="/admin-settings.html">
+
+                {{ icon("M10 2h4l.6 2.6 2.3 1.3 2.6-.7 2 3.5-2 2v2.6l2 2-2 3.5-2.6-.7-2.3 1.3L14 22h-4l-.6-2.6-2.3-1.3-2.6.7-2-3.5 2-2v-2.6l-2-2 2-3.5 2.6.7 2.3-1.3zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z") }}
+
+                <span>Settings</span>
+
+            </a>
+
+
         </nav>
+
+
+        <!-- ======================================
+             LOGOUT
+        ====================================== -->
+
         <div class="sidebar-bottom">
-            <form class="dashboard-signout" action="/auth/logout" method="post">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <button id="logout" class="logout" type="submit">
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3H4v18h6M10 12h11M17 8l4 4-4 4"/></svg> Sign out
+
+            <form class="dashboard-signout"
+                  action="/auth/logout"
+                  method="POST">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token }}">
+
+                <button id="logout"
+                        class="logout"
+                        type="submit">
+
+                    {{ icon("M10 3H4v18h6M10 12h11M17 8l4 4-4 4") }}
+
+                    Sign out
+
                 </button>
+
             </form>
+
         </div>
+
+
     </aside>
 
+
+    <!-- ==========================================
+         MAIN APPLICATION SHELL
+    ========================================== -->
+
     <div class="shell">
+
+
+        <!-- ======================================
+             TOP NAVIGATION
+        ====================================== -->
+
         <header class="topbar">
+
             <div class="top-left">
-                <button id="toggle-sidebar" class="icon-btn" type="button" aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5q0-1 1-1h16q1 0 1 1v14q0 1-1 1H4q-1 0-1-1zM9 4v16"/></svg></button>
-                <span class="crumb"><span>Admin</span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><b>Create user</b></span>
+
+                <button id="toggle-sidebar"
+                        class="icon-btn"
+                        type="button"
+                        aria-label="Toggle sidebar"
+                        aria-controls="sidebar"
+                        aria-expanded="true">
+
+                    {{ icon("M3 5q0-1 1-1h16q1 0 1 1v14q0 1-1 1H4q-1 0-1-1zM9 4v16") }}
+
+                </button>
+
+
+                <span class="crumb">
+
+                    <span>Admin</span>
+
+                    {{ icon("M9 6l6 6-6 6") }}
+
+                    <b>Create user</b>
+
+                </span>
+
             </div>
+
+
             <div class="top-right">
-                <span id="session-name" class="account">{{ user.full_name }}</span>
-                <span class="avatar" aria-hidden="true">{{ user.full_name[:1] | upper }}</span>
+
+                <span id="session-name"
+                      class="account">
+
+                    {{ user.full_name }}
+
+                </span>
+
+
+                <span class="avatar"
+                      aria-hidden="true">
+
+                    {{ user.full_name[:1] | upper }}
+
+                </span>
+
             </div>
+
         </header>
 
+
+        <!-- ======================================
+             MAIN CONTENT
+        ====================================== -->
+
         <main id="main">
+
+
             <div class="page-head">
-                <div><h1>Create user</h1><p>Choose a role and enter the new user’s sign-in details.</p></div>
+
+                <div>
+
+                    <h1>Create user</h1>
+
+                    <p>
+
+                        Choose a role and enter the new
+                        user’s sign-in details.
+
+                    </p>
+
+                </div>
+
             </div>
-            <form id="create-form" method="post" action="/admin/users/create">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+
+            <!-- ==================================
+                 CREATE USER FORM
+            ================================== -->
+
+            <form id="create-form"
+                  method="POST"
+                  action="/admin/users/create">
+
+
+                <!-- CSRF protection -->
+
+                <input type="hidden"
+                       id="csrf-token"
+                       name="csrf_token"
+                       value="{{ csrf_token }}">
+
+
                 <div class="dashboard-grid">
+
+
+                    <!-- ==========================
+                         ACCOUNT DETAILS
+                    ========================== -->
+
                     <section class="panel">
-                        <div class="panel-head"><h2><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg>Account details</h2></div>
-                        <label>Full name
-                            <span class="input-wrap"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg><input name="full_name" required autocomplete="off" pattern=".*\S.*" placeholder="Enter full name"></span>
+
+
+                        <div class="panel-head">
+
+                            <h2>
+
+                                {{ icon("M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z") }}
+
+                                Account details
+
+                            </h2>
+
+                        </div>
+
+
+                        <!-- Full name -->
+
+                        <label for="full-name">
+
+                            Full name
+
+                            <span class="input-wrap">
+
+                                {{ icon("M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z") }}
+
+                                <input type="text"
+                                       id="full-name"
+                                       name="full_name"
+                                       required
+                                       maxlength="100"
+                                       autocomplete="off"
+                                       pattern=".*\S.*"
+                                       placeholder="Enter full name">
+
+                            </span>
+
                         </label>
-                        <label>Email address
-                            <span class="input-wrap"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM3 6l9 7 9-7"/></svg><input name="email" type="email" required autocomplete="off" placeholder="name@example.com"></span>
+
+
+                        <!-- Email address -->
+
+                        <label for="email">
+
+                            Email address
+
+                            <span class="input-wrap">
+
+                                {{ icon("M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM3 6l9 7 9-7") }}
+
+                                <input type="email"
+                                       id="email"
+                                       name="email"
+                                       required
+                                       maxlength="254"
+                                       autocomplete="off"
+                                       placeholder="name@example.com">
+
+                            </span>
+
                         </label>
+
+
+                        <!-- Password fields -->
+
                         <div class="fields">
-                            <label>Password
-                                <span class="input-wrap"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM7 10V8a5 5 0 0 1 10 0v2M12 14v3"/></svg><input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></span>
+
+
+                            <!-- Password -->
+
+                            <label for="password">
+
+                                Password
+
+                                <span class="input-wrap">
+
+                                    {{ icon("M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM7 10V8a5 5 0 0 1 10 0v2M12 14v3") }}
+
+                                    <input type="password"
+                                           id="password"
+                                           name="password"
+                                           required
+                                           minlength="12"
+                                           maxlength="128"
+                                           autocomplete="new-password"
+                                           placeholder="At least 12 characters">
+
+                                </span>
+
                             </label>
-                            <label>Confirm password
-                                <span class="input-wrap"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM7 10V8a5 5 0 0 1 10 0v2M12 14v3"/></svg><input id="confirm-password" type="password" required autocomplete="new-password" placeholder="Re-enter password"></span>
+
+
+                            <!-- Confirm password -->
+
+                            <label for="confirm-password">
+
+                                Confirm password
+
+                                <span class="input-wrap">
+
+                                    {{ icon("M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM7 10V8a5 5 0 0 1 10 0v2M12 14v3") }}
+
+                                    <input type="password"
+                                           id="confirm-password"
+                                           name="confirm_password"
+                                           required
+                                           minlength="12"
+                                           maxlength="128"
+                                           autocomplete="new-password"
+                                           placeholder="Re-enter password">
+
+                                </span>
+
                             </label>
+
+
                         </div>
-                        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="show-passwords">Show passwords</label>
-                    </section>
-                    <section class="panel" aria-labelledby="role-heading">
-                        <div class="panel-head"><div><h2 id="role-heading"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c3 2 6 3 9 3v6q0 7-9 11-9-4-9-11V5q5 0 9-3ZM8.5 12l2.5 2.5 5-5"/></svg>Account role</h2><p>Select one role.</p></div></div>
-                        <div class="role-options" role="radiogroup" aria-labelledby="role-heading">
-                            <label><input type="radio" name="role" value="player" required>
-                                <svg class="icon role-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h8q4 0 5 5l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-5 5-5ZM6 11h4m-2-2v4m7-1h.1M18 10h.1"/></svg><span><strong>Player</strong><small class="muted">Join a team, book slots and view match results.</small></span>
-                            </label>
-                            <label><input type="radio" name="role" value="admin" required>
-                                <svg class="icon role-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c3 2 6 3 9 3v6q0 7-9 11-9-4-9-11V5q5 0 9-3ZM8.5 12l2.5 2.5 5-5"/></svg><span><strong>Admin</strong><small class="muted">Manage tournaments, rooms, results and user accounts.</small></span>
-                            </label>
-                        </div>
-                        <label id="approval" hidden style="display:none;align-items:flex-start;gap:8px">
-                            <input type="checkbox" id="grant">I confirm this user should have admin access.
+
+
+                        <!-- Show passwords -->
+
+                        <label class="password-toggle">
+
+                            <input type="checkbox"
+                                   id="show-passwords">
+
+                            Show passwords
+
                         </label>
+
+
+                        <p class="muted">
+
+                            Password must contain at least
+                            12 characters.
+
+                        </p>
+
+
                     </section>
+
+
+                    <!-- ==========================
+                         ACCOUNT ROLE
+                    ========================== -->
+
+                    <section class="panel"
+                             aria-labelledby="role-heading">
+
+
+                        <div class="panel-head">
+
+                            <div>
+
+                                <h2 id="role-heading">
+
+                                    {{ icon("M12 2c3 2 6 3 9 3v6q0 7-9 11-9-4-9-11V5q5 0 9-3ZM8.5 12l2.5 2.5 5-5") }}
+
+                                    Account role
+
+                                </h2>
+
+                                <p>Select one role.</p>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="role-options"
+                             role="radiogroup"
+                             aria-labelledby="role-heading">
+
+
+                            <!-- Player role -->
+
+                            <label>
+
+                                <input type="radio"
+                                       name="role"
+                                       value="player"
+                                       required>
+
+                                {{ icon("M8 6h8q4 0 5 5l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-5 5-5ZM6 11h4m-2-2v4m7-1h.1M18 10h.1") }}
+
+                                <span>
+
+                                    <strong>Player</strong>
+
+                                    <small class="muted">
+
+                                        Join a team, book slots
+                                        and view match results.
+
+                                    </small>
+
+                                </span>
+
+                            </label>
+
+
+                            <!-- Admin role -->
+
+                            <label>
+
+                                <input type="radio"
+                                       name="role"
+                                       value="admin"
+                                       required>
+
+                                {{ icon("M12 2c3 2 6 3 9 3v6q0 7-9 11-9-4-9-11V5q5 0 9-3ZM8.5 12l2.5 2.5 5-5") }}
+
+                                <span>
+
+                                    <strong>Admin</strong>
+
+                                    <small class="muted">
+
+                                        Manage tournaments, rooms,
+                                        results and user accounts.
+
+                                    </small>
+
+                                </span>
+
+                            </label>
+
+
+                        </div>
+
+
+                        <!-- Admin access confirmation -->
+
+                        <label id="approval"
+                               hidden
+                               style="display:none;
+                                      align-items:flex-start;
+                                      gap:8px;">
+
+                            <input type="checkbox"
+                                   id="grant"
+                                   name="grant_admin"
+                                   value="true">
+
+                            I confirm this user should have
+                            admin access.
+
+                        </label>
+
+
+                    </section>
+
+
                 </div>
-                <div id="feedback" role="status" aria-live="polite"></div>
+
+
+                <!-- ==================================
+                     SUCCESS AND ERROR MESSAGES
+                ================================== -->
+
+                <div id="feedback"
+                     role="status"
+                     aria-live="polite">
+
+                </div>
+
+
+                <!-- ==================================
+                     FORM ACTIONS
+                ================================== -->
+
                 <div class="dashboard-actions">
-                    <a href="/admin-dashboard.html" class="btn secondary">Cancel</a>
-                    <button class="btn primary" id="create" type="submit">Create user</button>
+
+                    <a href="/admin-dashboard.html"
+                       class="btn secondary">
+
+                        Cancel
+
+                    </a>
+
+
+                    <button class="btn primary"
+                            id="create"
+                            type="submit">
+
+                        Create user
+
+                    </button>
+
                 </div>
+
+
             </form>
+
+
         </main>
-        <footer>© ArenaAI · Free Fire squad operations <span>All match times in IST (AM/PM)</span></footer>
+
+
+        <!-- ======================================
+             FOOTER
+        ====================================== -->
+
+        <footer>
+
+            © ArenaAI · Free Fire squad operations
+
+            <span>
+
+                All match times in IST (AM/PM)
+
+            </span>
+
+        </footer>
+
+
     </div>
-    <div id="toast" role="status" hidden></div>
+
+
+    <div id="toast"
+         role="status"
+         hidden>
+
+    </div>
+
+
+    <!-- ==========================================
+         SIDEBAR JAVASCRIPT
+    ========================================== -->
+
     <script>
-        // Local UI only. Login, role checks and logout remain on FastAPI.
-        const sidebar = document.getElementById('sidebar');
-        const toggle = document.getElementById('toggle-sidebar');
-        const close = document.getElementById('close-sidebar');
-        const overlay = document.getElementById('overlay');
-        const mobile = window.matchMedia('(max-width: 900px)');
-        function setSidebar(open) {
-            document.body.classList.toggle('dashboard-sidebar-closed', !open);
-            sidebar.inert = !open;
-            toggle.setAttribute('aria-expanded', String(open));
-            overlay.hidden = !(open && mobile.matches);
-        }
-        toggle.addEventListener('click', () => {
-            const open = toggle.getAttribute('aria-expanded') !== 'true';
-            setSidebar(open);
-        });
-        function closeSidebar() { setSidebar(false); toggle.focus(); }
-        close.addEventListener('click', closeSidebar);
-        overlay.addEventListener('click', closeSidebar);
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') closeSidebar();
-        });
-        mobile.addEventListener('change', () => setSidebar(!mobile.matches));
-        setSidebar(!mobile.matches);
-    </script>
-    <script>
-        const form = document.querySelector('#create-form');
-        const fields = form.elements;
-        const confirmation = document.querySelector('#confirm-password');
-        const approval = document.querySelector('#approval');
-        const grant = document.querySelector('#grant');
-        const feedback = document.querySelector('#feedback');
-        const submit = document.querySelector('#create');
-        function updateRole() {
-            const admin = fields.role.value === 'admin';
-            approval.hidden = !admin;
-            approval.style.display = admin ? 'flex' : 'none';
-            grant.required = admin;
-            if (!admin) grant.checked = false;
-            submit.textContent = 'Create ' + (fields.role.value || 'user');
-        }
-        function matchPasswords() {
-            confirmation.setCustomValidity(confirmation.value === fields.password.value ? '' : 'Passwords do not match.');
-        }
-        function showPasswords() {
-            fields.password.type = confirmation.type = fields['show-passwords'].checked ? 'text' : 'password';
-        }
-        form.querySelectorAll('[name="role"]').forEach(input => input.addEventListener('change', updateRole));
-        fields['show-passwords'].addEventListener('change', showPasswords);
-        form.addEventListener('input', () => { matchPasswords(); feedback.textContent = ''; });
-        updateRole();
-        form.addEventListener('submit', async event => {
-            event.preventDefault();
-            matchPasswords();
-            if (submit.disabled || !form.reportValidity()) return;
-            const data = new FormData(form);
-            data.set('full_name', data.get('full_name').trim());
-            const role = data.get('role');
-            feedback.className = '';
-            feedback.textContent = '';
-            const controls = [...form.querySelectorAll('button,input')];
-            controls.forEach(control => control.disabled = true);
-            submit.textContent = 'Creating…';
-            try {
-                const response = await fetch(form.action, {
-                    method: 'POST', body: data, headers: {Accept: 'application/json'}, redirect: 'error'
-                });
-                const result = await response.json().catch(() => null);
-                if (!response.ok) {
-                    const errors = {
-                        401: 'Sign in again to create a user.',
-                        403: 'Access denied. Check your admin session and reload the page.',
-                        404: 'The user creation endpoint was not found.',
-                        409: 'An account already uses this email address.',
-                        422: 'Check the account details and try again.'
-                    };
-                    feedback.textContent = errors[response.status] || 'Could not create the account. Check the server response.';
-                    return;
-                }
-                if (result?.success !== true) {
-                    feedback.textContent = 'Creation was not confirmed. Check the user list before retrying.';
-                    return;
-                }
-                form.reset();
-                showPasswords();
-                feedback.className = 'success';
-                feedback.textContent = (role === 'admin' ? 'Admin' : 'Player') + ' account created for ' + data.get('email') + '.';
-            } catch {
-                feedback.textContent = 'Could not confirm creation. Check your connection and the user list before retrying.';
-            } finally {
-                controls.forEach(control => control.disabled = false);
-                updateRole();
+
+        (() => {
+
+            const sidebar = document.getElementById(
+                "sidebar"
+            );
+
+            const toggle = document.getElementById(
+                "toggle-sidebar"
+            );
+
+            const closeButton = document.getElementById(
+                "close-sidebar"
+            );
+
+            const overlay = document.getElementById(
+                "overlay"
+            );
+
+            const mobile = window.matchMedia(
+                "(max-width: 900px)"
+            );
+
+
+            function setSidebar(open) {
+
+                document.body.classList.toggle(
+                    "dashboard-sidebar-closed",
+                    !open
+                );
+
+                sidebar.inert = !open;
+
+                toggle.setAttribute(
+                    "aria-expanded",
+                    String(open)
+                );
+
+                overlay.hidden = !(open && mobile.matches);
+
             }
-        });
+
+
+            function closeSidebar() {
+
+                setSidebar(false);
+
+                toggle.focus();
+
+            }
+
+
+            toggle.addEventListener("click", () => {
+
+                const open = toggle.getAttribute(
+                    "aria-expanded"
+                ) !== "true";
+
+                setSidebar(open);
+
+            });
+
+
+            closeButton.addEventListener(
+                "click",
+                closeSidebar
+            );
+
+
+            overlay.addEventListener(
+                "click",
+                closeSidebar
+            );
+
+
+            document.addEventListener("keydown", event => {
+
+                if (
+
+                    event.key === "Escape" &&
+
+                    toggle.getAttribute(
+                        "aria-expanded"
+                    ) === "true"
+
+                ) {
+
+                    closeSidebar();
+
+                }
+
+            });
+
+
+            mobile.addEventListener("change", () => {
+
+                setSidebar(!mobile.matches);
+
+            });
+
+
+            setSidebar(!mobile.matches);
+
+        })();
+
     </script>
+
+
+    <!-- ==========================================
+         CREATE USER JAVASCRIPT
+    ========================================== -->
+
+    <script>
+
+        (() => {
+
+            // ======================================
+            // ELEMENTS
+            // ======================================
+
+            const form = document.getElementById(
+                "create-form"
+            );
+
+            const fullName = document.getElementById(
+                "full-name"
+            );
+
+            const email = document.getElementById(
+                "email"
+            );
+
+            const password = document.getElementById(
+                "password"
+            );
+
+            const confirmPassword = document.getElementById(
+                "confirm-password"
+            );
+
+            const showPasswords = document.getElementById(
+                "show-passwords"
+            );
+
+            const approval = document.getElementById(
+                "approval"
+            );
+
+            const grant = document.getElementById(
+                "grant"
+            );
+
+            const feedback = document.getElementById(
+                "feedback"
+            );
+
+            const submitButton = document.getElementById(
+                "create"
+            );
+
+            const csrfToken = document.getElementById(
+                "csrf-token"
+            );
+
+
+            let submitting = false;
+
+
+            // ======================================
+            // DISPLAY MESSAGE
+            // ======================================
+
+            function showMessage(message, type = "error") {
+
+                feedback.textContent = message;
+
+                feedback.className = type;
+
+            }
+
+
+            // ======================================
+            // GET SELECTED ROLE
+            // ======================================
+
+            function getSelectedRole() {
+
+                return form.querySelector(
+
+                    'input[name="role"]:checked'
+
+                )?.value || "";
+
+            }
+
+
+            // ======================================
+            // UPDATE ROLE SELECTION
+            // ======================================
+
+            function updateRole() {
+
+                const role = getSelectedRole();
+
+                const isAdmin = role === "admin";
+
+                approval.hidden = !isAdmin;
+
+                approval.style.display = isAdmin
+
+                    ? "flex"
+
+                    : "none";
+
+                grant.required = isAdmin;
+
+
+                if (!isAdmin) {
+
+                    grant.checked = false;
+
+                }
+
+
+                if (role === "admin") {
+
+                    submitButton.textContent = "Create admin";
+
+                }
+
+                else if (role === "player") {
+
+                    submitButton.textContent = "Create player";
+
+                }
+
+                else {
+
+                    submitButton.textContent = "Create user";
+
+                }
+
+            }
+
+
+            // ======================================
+            // PASSWORD VALIDATION
+            // ======================================
+
+            function validatePasswords() {
+
+                password.setCustomValidity("");
+
+                confirmPassword.setCustomValidity("");
+
+
+                if (
+
+                    password.value &&
+
+                    password.value.length < 12
+
+                ) {
+
+                    password.setCustomValidity(
+
+                        "Password must contain at least 12 characters."
+
+                    );
+
+                }
+
+
+                if (
+
+                    confirmPassword.value &&
+
+                    password.value !== confirmPassword.value
+
+                ) {
+
+                    confirmPassword.setCustomValidity(
+
+                        "Passwords do not match."
+
+                    );
+
+                }
+
+            }
+
+
+            // ======================================
+            // SHOW OR HIDE PASSWORDS
+            // ======================================
+
+            function togglePasswords() {
+
+                const type = showPasswords.checked
+
+                    ? "text"
+
+                    : "password";
+
+                password.type = type;
+
+                confirmPassword.type = type;
+
+            }
+
+
+            // ======================================
+            // HANDLE BACKEND ERROR MESSAGES
+            // ======================================
+
+            function getErrorMessage(response, result) {
+
+                const detail = result?.detail;
+
+
+                // FastAPI field validation errors
+
+                if (
+
+                    response.status === 422 &&
+
+                    Array.isArray(detail)
+
+                ) {
+
+                    return detail.map(error => {
+
+                        const field =
+
+                            error.loc?.at(-1) || "Field";
+
+                        const fieldNames = {
+
+                            full_name: "Full name",
+
+                            email: "Email address",
+
+                            password: "Password",
+
+                            confirm_password: "Confirm password",
+
+                            role: "Account role",
+
+                            grant_admin: "Admin confirmation",
+
+                            csrf_token: "Security token"
+
+                        };
+
+                        return (
+
+                            (fieldNames[field] || field) +
+
+                            " — " +
+
+                            error.msg
+
+                        );
+
+                    }).join(" | ");
+
+                }
+
+
+                // Backend validation messages
+
+                if (
+
+                    typeof detail === "string" &&
+
+                    response.status < 500
+
+                ) {
+
+                    return detail;
+
+                }
+
+
+                // HTTP error messages
+
+                const errors = {
+
+                    400: "Invalid account details.",
+
+                    401: "Please sign in again.",
+
+                    403: "Access denied. Reload the page and try again.",
+
+                    404: "The user creation endpoint was not found.",
+
+                    405: "The backend does not accept this request method.",
+
+                    409: "An account already uses this email address.",
+
+                    422: "Please check the account details.",
+
+                    429: "Too many attempts. Please wait one minute.",
+
+                    500: "Unable to create the account. Check the backend."
+
+                };
+
+
+                return errors[response.status] ||
+
+                    `Request failed (HTTP ${response.status}).`;
+
+            }
+
+
+            // ======================================
+            // ROLE CHANGE EVENTS
+            // ======================================
+
+            form.querySelectorAll(
+
+                'input[name="role"]'
+
+            ).forEach(input => {
+
+                input.addEventListener(
+
+                    "change",
+
+                    updateRole
+
+                );
+
+            });
+
+
+            // ======================================
+            // SHOW PASSWORD EVENT
+            // ======================================
+
+            showPasswords.addEventListener(
+
+                "change",
+
+                togglePasswords
+
+            );
+
+
+            // ======================================
+            // CLEAR PREVIOUS ERRORS
+            // ======================================
+
+            form.addEventListener("input", () => {
+
+                validatePasswords();
+
+                feedback.textContent = "";
+
+                feedback.className = "";
+
+            });
+
+
+            // ======================================
+            // INITIALIZE FORM
+            // ======================================
+
+            updateRole();
+
+
+            // ======================================
+            // SUBMIT CREATE USER FORM
+            // ======================================
+
+            form.addEventListener("submit", async event => {
+
+                event.preventDefault();
+
+
+                // Prevent duplicate submission
+
+                if (submitting) {
+
+                    return;
+
+                }
+
+
+                // Validate passwords
+
+                validatePasswords();
+
+
+                // Validate HTML fields
+
+                if (!form.reportValidity()) {
+
+                    return;
+
+                }
+
+
+                const role = getSelectedRole();
+
+
+                // Validate full name
+
+                if (!fullName.value.trim()) {
+
+                    showMessage("Enter the full name.");
+
+                    fullName.focus();
+
+                    return;
+
+                }
+
+
+                // Validate role
+
+                if (!["admin", "player"].includes(role)) {
+
+                    showMessage("Select an account role.");
+
+                    return;
+
+                }
+
+
+                // Validate admin confirmation
+
+                if (role === "admin" && !grant.checked) {
+
+                    showMessage(
+
+                        "Please confirm administrator access."
+
+                    );
+
+                    return;
+
+                }
+
+
+                // Verify CSRF token availability
+
+                if (!csrfToken.value) {
+
+                    showMessage(
+
+                        "Security token missing. Refresh the page."
+
+                    );
+
+                    return;
+
+                }
+
+
+                // ==================================
+                // PREPARE FASTAPI FORM DATA
+                // ==================================
+
+                const data = new FormData();
+
+
+                data.append(
+
+                    "full_name",
+
+                    fullName.value.trim()
+
+                );
+
+
+                data.append(
+
+                    "email",
+
+                    email.value.trim().toLowerCase()
+
+                );
+
+
+                data.append(
+
+                    "password",
+
+                    password.value
+
+                );
+
+
+                data.append(
+
+                    "confirm_password",
+
+                    confirmPassword.value
+
+                );
+
+
+                data.append(
+
+                    "role",
+
+                    role
+
+                );
+
+
+                data.append(
+
+                    "grant_admin",
+
+                    role === "admin" && grant.checked
+
+                        ? "true"
+
+                        : "false"
+
+                );
+
+
+                data.append(
+
+                    "csrf_token",
+
+                    csrfToken.value
+
+                );
+
+
+                // ==================================
+                // DISABLE FORM DURING SUBMISSION
+                // ==================================
+
+                submitting = true;
+
+
+                const controls = [
+
+                    ...form.querySelectorAll(
+
+                        "button,input"
+
+                    )
+
+                ];
+
+
+                controls.forEach(control => {
+
+                    control.disabled = true;
+
+                });
+
+
+                submitButton.textContent = "Creating…";
+
+                feedback.textContent = "";
+
+                feedback.className = "";
+
+
+                try {
+
+                    // ==============================
+                    // SEND REQUEST TO FASTAPI
+                    // ==============================
+
+                    const response = await fetch(
+
+                        "/admin/users/create",
+
+                        {
+
+                            method: "POST",
+
+                            credentials: "same-origin",
+
+                            headers: {
+
+                                "Accept": "application/json"
+
+                            },
+
+                            body: data,
+
+                            redirect: "error"
+
+                        }
+
+                    );
+
+
+                    // Read backend response
+
+                    const result = await response.json()
+
+                        .catch(() => null);
+
+
+                    // ==============================
+                    // HANDLE BACKEND ERRORS
+                    // ==============================
+
+                    if (!response.ok) {
+
+                        showMessage(
+
+                            getErrorMessage(
+
+                                response,
+
+                                result
+
+                            )
+
+                        );
+
+                        return;
+
+                    }
+
+
+                    // ==============================
+                    // VERIFY ACCOUNT CREATION
+                    // ==============================
+
+                    if (result?.success !== true) {
+
+                        showMessage(
+
+                            "Account creation was not confirmed. "
+
+                            + "Check the user list before retrying."
+
+                        );
+
+                        return;
+
+                    }
+
+
+                    // ==============================
+                    // SUCCESS
+                    // ==============================
+
+                    const createdEmail = data.get("email");
+
+                    const accountType = role === "admin"
+
+                        ? "Admin"
+
+                        : "Player";
+
+
+                    // Reset form
+
+                    form.reset();
+
+                    validatePasswords();
+
+                    togglePasswords();
+
+                    updateRole();
+
+
+                    // Display success message
+
+                    showMessage(
+
+                        `${accountType} account created successfully for ${createdEmail}.`,
+
+                        "success"
+
+                    );
+
+                }
+
+
+                catch (error) {
+
+                    showMessage(
+
+                        "Unable to confirm account creation. "
+
+                        + "Check the user list before retrying."
+
+                    );
+
+                }
+
+
+                finally {
+
+                    // Restore form controls
+
+                    controls.forEach(control => {
+
+                        control.disabled = false;
+
+                    });
+
+
+                    submitting = false;
+
+                    updateRole();
+
+                }
+
+            });
+
+        })();
+
+    </script>
+
+
 </body>
+
 </html>

@@ -1,5 +1,15 @@
 import logging
 
+from app.models.user import User
+
+from app.services.auth_service import require_admin
+
+from app.utils.security import hash_password
+
+from sqlalchemy import select, func
+
+from typing import Literal
+
 from app.config import GOOGLE_CLIENT_ID
 
 from app.services.auth_service import (
@@ -683,3 +693,263 @@ def google_login(
         }
 
     )
+
+# ======================================================
+# ADMIN CREATE NEW USER
+# ======================================================
+
+@router.post("/admin/users/create", status_code=201)
+@limiter.limit("20/minute")
+def admin_create_user(
+
+    request: Request,
+
+    full_name: str = Form(
+        ...,
+        max_length=100
+    ),
+
+    email: str = Form(
+        ...,
+        max_length=254
+    ),
+
+    password: str = Form(
+        ...,
+        min_length=12,
+        max_length=128
+    ),
+
+    confirm_password: str = Form(
+        ...,
+        max_length=128
+    ),
+
+    role: Literal["admin", "player"] = Form(...),
+
+    grant_admin: bool = Form(False),
+
+    csrf_token: str = Form(...),
+
+    admin=Depends(require_admin),
+
+    db: Session = Depends(get_db)
+
+):
+
+    # ==================================================
+    # VERIFY CSRF TOKEN
+    # ==================================================
+
+    verify_csrf(
+        request,
+        csrf_token
+    )
+
+
+    # ==================================================
+    # NORMALIZE USER DETAILS
+    # ==================================================
+
+    full_name = full_name.strip()
+
+    email = email.strip().lower()
+
+
+    # ==================================================
+    # VALIDATE FULL NAME
+    # ==================================================
+
+    if not full_name:
+
+        raise HTTPException(
+            status_code=422,
+            detail="Full name is required."
+        )
+
+
+    # ==================================================
+    # VERIFY PASSWORD CONFIRMATION
+    # ==================================================
+
+    if password != confirm_password:
+
+        raise HTTPException(
+            status_code=422,
+            detail="Passwords do not match."
+        )
+
+
+    # ==================================================
+    # VERIFY ADMIN ACCESS CONFIRMATION
+    # ==================================================
+
+    if role == "admin" and not grant_admin:
+
+        raise HTTPException(
+            status_code=422,
+            detail="Confirm administrator access."
+        )
+
+
+    # ==================================================
+    # VALIDATE REGISTRATION DETAILS
+    # ==================================================
+
+    try:
+
+        data = RegisterInput(
+
+            full_name=full_name,
+
+            email=email,
+
+            password=password
+
+        )
+
+    except ValidationError as exc:
+
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Enter valid account details. "
+                "Password must contain at least 12 characters."
+            )
+        ) from exc
+
+
+    try:
+
+        # ==============================================
+        # CHECK WHETHER EMAIL ALREADY EXISTS
+        # ==============================================
+
+        existing_user = db.scalar(
+
+            select(User)
+
+            .where(
+
+                func.lower(User.email) == email
+
+            )
+
+        )
+
+
+        if existing_user is not None:
+
+            raise HTTPException(
+                status_code=409,
+                detail="An account already uses this email address."
+            )
+
+
+        # ==============================================
+        # HASH PASSWORD
+        # ==============================================
+
+        hashed_password = hash_password(
+            data.password
+        )
+
+
+        # ==============================================
+        # CREATE NEW USER
+        # ==============================================
+
+        new_user = User(
+
+            full_name=data.full_name,
+
+            email=str(data.email).lower(),
+
+            password_hash=hashed_password,
+
+            role=role,
+
+            is_active=True
+
+        )
+
+
+        # ==============================================
+        # SAVE USER IN POSTGRESQL
+        # ==============================================
+
+        db.add(new_user)
+
+        db.flush()
+
+        new_user_id = new_user.user_id
+
+        db.commit()
+
+
+        # ==============================================
+        # RETURN SUCCESS RESPONSE
+        # ==============================================
+
+        return {
+
+            "success": True,
+
+            "message": (
+                "Admin account created successfully."
+                if role == "admin"
+                else "Player account created successfully."
+            ),
+
+            "user": {
+
+                "user_id": new_user_id,
+
+                "full_name": data.full_name,
+
+                "email": str(data.email).lower(),
+
+                "role": role,
+
+                "is_active": True
+
+            }
+
+        }
+
+
+    except HTTPException:
+
+        db.rollback()
+
+        raise
+
+
+    except IntegrityError as exc:
+
+        db.rollback()
+
+        logger.error(
+            "Create user integrity error: %s",
+            type(exc).__name__
+        )
+
+        raise HTTPException(
+            status_code=409,
+            detail="Account details conflict with an existing record."
+        ) from exc
+
+
+    except SQLAlchemyError as exc:
+
+        db.rollback()
+
+        logger.error(
+            "Create user database error: %s",
+            type(exc).__name__
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to create the account."
+        ) from exc

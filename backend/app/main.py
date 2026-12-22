@@ -32,7 +32,7 @@ from app.routers import (
     rooms,
     result,
     admin_teams,
-    disputes
+    disputes,
 )
 
 from app.utils.security import (

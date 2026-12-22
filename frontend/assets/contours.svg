@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="170" viewBox="0 0 680 170" fill="none">
+<defs>
+ <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#7DCA8B" opacity=".34"/></pattern>
+ <linearGradient id="line"><stop stop-color="#55E26E" stop-opacity="0"/><stop offset=".4" stop-color="#2DC253" stop-opacity=".5"/><stop offset=".73" stop-color="#81FE8C"/><stop offset="1" stop-color="#25A63F" stop-opacity=".32"/></linearGradient>
+ <radialGradient id="fade"><stop offset=".48" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+ <mask id="area"><ellipse cx="388" cy="91" rx="405" ry="95" fill="url(#fade)"/></mask>
+ <radialGradient id="mist"><stop stop-color="#27BB4D" stop-opacity=".16"/><stop offset="1" stop-color="#27BB4D" stop-opacity="0"/></radialGradient>
+</defs>
+<g mask="url(#area)">
+<path d="M0 0h680v170H0z" fill="url(#grid)"/>
+<ellipse cx="465" cy="91" rx="212" ry="70" fill="url(#mist)"/>
+<g stroke="url(#line)" stroke-width=".84">
+<path opacity="0.77" d="M0 90.0C150 180.0 220 -32.0 350 87.0S480 -79.0 680 104.0"/>
+<path opacity="0.75" d="M0 91.7C150 176.5 220 -26.9 350 88.3S480 -70.2 680 102.0"/>
+<path opacity="0.74" d="M0 93.4C150 172.9 220 -21.7 350 89.6S480 -61.3 680 100.0"/>
+<path opacity="0.72" d="M0 95.1C150 169.4 220 -16.6 350 90.9S480 -52.5 680 98.0"/>
+<path opacity="0.71" d="M0 96.9C150 165.8 220 -11.4 350 92.1S480 -43.7 680 96.0"/>
+<path opacity="0.69" d="M0 98.6C150 162.3 220 -6.3 350 93.4S480 -34.9 680 94.0"/>
+<path opacity="0.68" d="M0 100.3C150 158.7 220 -1.1 350 94.7S480 -26.0 680 92.0"/>
+<path opacity="0.66" d="M0 102.0C150 155.2 220 4.0 350 96.0S480 -17.2 680 90.0"/>
+<path opacity="0.64" d="M0 103.7C150 151.7 220 9.1 350 97.3S480 -8.4 680 88.0"/>
+<path opacity="0.63" d="M0 105.4C150 148.1 220 14.3 350 98.6S480 0.5 680 86.0"/>
+<path opacity="0.61" d="M0 107.1C150 144.6 220 19.4 350 99.9S480 9.3 680 84.0"/>
+<path opacity="0.60" d="M0 108.9C150 141.0 220 24.6 350 101.1S480 18.1 680 82.0"/>
+<path opacity="0.58" d="M0 110.6C150 137.5 220 29.7 350 102.4S480 26.9 680 80.0"/>
+<path opacity="0.57" d="M0 112.3C150 133.9 220 34.9 350 103.7S480 35.8 680 78.0"/>
+<path opacity="0.55" d="M0 114.0C150 130.4 220 40.0 350 105.0S480 44.6 680 76.0"/>
+<path opacity="0.53" d="M0 115.7C150 126.9 220 45.1 350 106.3S480 53.4 680 74.0"/>
+<path opacity="0.52" d="M0 117.4C150 123.3 220 50.3 350 107.6S480 62.3 680 72.0"/>
+<path opacity="0.50" d="M0 119.1C150 119.8 220 55.4 350 108.9S480 71.1 680 70.0"/>
+<path opacity="0.49" d="M0 120.9C150 116.2 220 60.6 350 110.1S480 79.9 680 68.0"/>
+<path opacity="0.47" d="M0 122.6C150 112.7 220 65.7 350 111.4S480 88.7 680 66.0"/>
+<path opacity="0.46" d="M0 124.3C150 109.1 220 70.9 350 112.7S480 97.6 680 64.0"/>
+<path opacity="0.44" d="M0 126.0C150 105.6 220 76.0 350 114.0S480 106.4 680 62.0"/>
+<path opacity="0.42" d="M0 127.7C150 102.1 220 81.1 350 115.3S480 115.2 680 60.0"/>
+<path opacity="0.41" d="M0 129.4C150 98.5 220 86.3 350 116.6S480 124.1 680 58.0"/>
+<path opacity="0.39" d="M0 131.1C150 95.0 220 91.4 350 117.9S480 132.9 680 56.0"/>
+<path opacity="0.38" d="M0 132.9C150 91.4 220 96.6 350 119.1S480 141.7 680 54.0"/>
+<path opacity="0.36" d="M0 134.6C150 87.9 220 101.7 350 120.4S480 150.5 680 52.0"/>
+<path opacity="0.35" d="M0 136.3C150 84.3 220 106.9 350 121.7S480 159.4 680 50.0"/>
+<path opacity="0.33" d="M0 138.0C150 80.8 220 112.0 350 123.0S480 168.2 680 48.0"/>
+<path opacity="0.31" d="M0 139.7C150 77.3 220 117.1 350 124.3S480 177.0 680 46.0"/>
+<path opacity="0.30" d="M0 141.4C150 73.7 220 122.3 350 125.6S480 185.9 680 44.0"/>
+<path opacity="0.28" d="M0 143.1C150 70.2 220 127.4 350 126.9S480 194.7 680 42.0"/>
+<path opacity="0.27" d="M0 144.9C150 66.6 220 132.6 350 128.1S480 203.5 680 40.0"/>
+<path opacity="0.25" d="M0 146.6C150 63.1 220 137.7 350 129.4S480 212.3 680 38.0"/>
+<path opacity="0.24" d="M0 148.3C150 59.5 220 142.9 350 130.7S480 221.2 680 36.0"/>
+<path opacity="0.22" d="M0 150.0C150 56.0 220 148.0 350 132.0S480 230.0 680 34.0"/>
+</g>
+<path stroke="#C6FABC" opacity=".75" d="M324 46h8m-4-4v8m255 62h8m-4-4v8M192 101h7m-3.5-3.5v7"/>
+</g></svg>

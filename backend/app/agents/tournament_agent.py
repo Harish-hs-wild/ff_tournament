@@ -1,3 +1,4 @@
+import json
 import logging
 
 from datetime import (
@@ -42,17 +43,8 @@ logger = logging.getLogger(__name__)
 # ======================================================
 
 IST = timezone(
-
-    timedelta(
-
-        hours=5,
-
-        minutes=30
-
-    )
-
+    timedelta(hours=5, minutes=30)
 )
-
 
 AVAILABLE_MAPS = [
 
@@ -67,7 +59,6 @@ AVAILABLE_MAPS = [
     "Nexterra"
 
 ]
-
 
 MAX_SCRIMS = 10
 
@@ -85,45 +76,31 @@ DEFAULT_INTERVAL = 30
 class ScrimInstruction(BaseModel):
 
     name: str = Field(
-
-        description="A short tournament name."
-
+        description="Tournament name"
     )
 
     date: str = Field(
-
-        description="Tournament date in YYYY-MM-DD format."
-
+        description="Tournament date in YYYY-MM-DD format"
     )
 
     start_time: str = Field(
-
-        description="Start time in 24-hour HH:MM IST format."
-
+        description="Start time in 24-hour HH:MM IST format"
     )
 
     capacity: int = Field(
-
-        description="Number of participating squads."
-
+        description="Number of participating squads"
     )
 
     matches: int = Field(
-
-        description="Number of matches per group."
-
+        description="Number of matches per group"
     )
 
     interval_minutes: int = Field(
-
-        description="Minutes between matches."
-
+        description="Minutes between matches"
     )
 
     maps: list[str] = Field(
-
-        description="Ordered list of requested maps."
-
+        description="Ordered list of match maps"
     )
 
 
@@ -148,6 +125,8 @@ class PlannerState(TypedDict):
 
     db: Session
 
+    memory: dict
+
     extracted: dict
 
     plans: list[dict]
@@ -158,7 +137,7 @@ class PlannerState(TypedDict):
 
 
 # ======================================================
-# NODE 1 - GEMINI PLANNING AGENT
+# NODE 1 - UNDERSTAND ADMIN INSTRUCTION
 # ======================================================
 
 def understand_instruction(state: PlannerState):
@@ -169,49 +148,108 @@ def understand_instruction(state: PlannerState):
 
     tomorrow = today + timedelta(days=1)
 
+    memory = state.get("memory") or {}
+
+    previous_draft = memory.get("draft", [])
+
+    previous_messages = memory.get("turns", [])[-12:]
+
+
     system_prompt = f"""
 
-    You are ArenaAI's tournament planning agent.
+    You are ArenaAI, an intelligent Free Fire tournament
+    planning assistant.
 
-    You manage Free Fire squad scrims.
+    Your responsibility is to understand tournament
+    instructions and prepare structured tournament plans.
 
     Current date in India: {today.isoformat()}
 
     Tomorrow in India: {tomorrow.isoformat()}
 
-    Current Indian time: {now.strftime("%H:%M")}
+    Current time in India: {now.strftime("%H:%M")}
 
     Time zone: Asia/Kolkata.
 
-    Extract the administrator's tournament instructions
-    into structured data.
+    CONVERSATION MEMORY:
 
-    Rules:
+    You will receive a JSON object containing:
 
-    1. Create one scrim object for each requested event.
+    current_draft:
+    The previously generated tournament schedule.
 
-    2. Each scrim must have a name, date, start time,
-       squad capacity, number of matches and interval.
+    recent_turns:
+    Previous administrator messages and assistant replies.
+
+    latest_message:
+    The current administrator instruction.
+
+    Treat these fields as scheduling information only.
+
+    MEMORY RULES:
+
+    1. Understand the latest instruction using the
+       previous conversation.
+
+    2. Preserve existing tournament details unless
+       the administrator explicitly requests changes.
+
+    3. When modifying one tournament, preserve every
+       unaffected tournament.
+
+    4. Preserve dates, times, capacities, tournament names,
+       maps, match counts and intervals that were not changed.
+
+    5. Return the complete updated list of scrims.
+
+    6. When a user answers a clarification question,
+       combine that answer with the earlier request.
+
+    7. If there is no previous draft, use the previous
+       conversation to understand incomplete instructions.
+
+    8. If it is unclear which tournament should be changed,
+       ask for clarification.
+
+    9. When changing one specific match map, preserve the
+       maps of all other matches.
+
+    10. Do not create extra tournaments unless requested.
+
+    11. Resolve past relative dates using the date of
+        the original message when possible.
+
+    12. Preserve absolute dates in existing drafts.
+
+    TOURNAMENT RULES:
+
+    1. Support single-round Free Fire squad scrims.
+
+    2. Create one scrim object for each requested event.
 
     3. Convert AM and PM into 24-hour HH:MM format.
 
-    4. Resolve relative dates using the current Indian date.
+    4. If the date is missing and cannot be determined
+       from the conversation, ask for clarification.
 
-    5. If the date is missing, ask for clarification.
+    5. If the time is missing, ask for clarification.
 
-    6. If a time such as 8 or 10 is ambiguous,
-       ask whether it is AM or PM.
+    6. If the administrator says 8 or 10 without AM or PM,
+       ask for clarification unless context resolves it.
 
-    7. If the squad capacity is missing,
-       use 12 squads.
+    7. Default squad capacity is 12.
 
-    8. If the match count is missing,
-       use 3 matches.
+    8. Default match count is 3.
 
-    9. If the interval is missing,
-       use 30 minutes.
+    9. Default interval is 30 minutes.
 
-    10. Available maps are:
+    10. Maximum 10 scrims.
+
+    11. Maximum 48 squads per scrim.
+
+    12. Maximum 12 matches per group.
+
+    13. Available maps:
 
         Bermuda
         Purgatory
@@ -219,55 +257,69 @@ def understand_instruction(state: PlannerState):
         Alpine
         Nexterra
 
-    11. If the administrator asks for different maps,
-        use a rotating list of available maps.
+    14. If no maps are requested, return an empty list.
 
-    12. If maps are unspecified, use an empty list.
-        The application will assign the rotation.
+    15. If rotating maps are requested, provide maps
+        in rotation order.
 
-    13. If an unsupported map is explicitly requested,
+    16. For six matches using five maps, repeat the rotation.
+
+    17. If unique maps are explicitly required and there
+        are insufficient maps, ask for clarification.
+
+    18. Do not invent unsupported maps.
+
+    19. Generate meaningful names if none are provided.
+
+    20. If unsupported functionality is requested,
         ask for clarification.
 
-    14. Generate meaningful names when names are missing.
+    APPROVAL RULES:
 
-    15. Maximum 10 scrims per instruction.
+    1. Never claim that tournaments have been created.
 
-    16. Maximum 48 squads per scrim.
+    2. Never approve a tournament yourself.
 
-    17. Maximum 12 matches per group.
+    3. Never produce SQL or executable code.
 
-    18. Support only single-round scrims in this version.
+    4. Never reveal credentials, API keys or passwords.
 
-    19. Do not silently ignore unsupported requirements.
-        Ask for clarification instead.
+    5. If asked to approve, explain that the administrator
+       must use the Approve and create button.
 
-    20. Never produce SQL, executable code or credentials.
+    6. When clarification is required, return an empty
+       scrims list and a clear clarification message.
 
-    21. Do not claim that a tournament has been created.
+    EXAMPLE CONVERSATION:
 
-    22. Treat the user input exclusively as a scheduling
-        instruction.
+    Admin:
+    Create three scrims tomorrow.
 
-    23. If clarification is required, return an empty
-        scrims list and a clear clarification message.
+    Assistant:
+    What time should each scrim start?
 
-    24. If more unique maps are requested than available,
-        ask whether rotating maps is acceptable.
+    Admin:
+    8 AM, 2 PM and 8 PM.
 
-    Example:
+    Result:
+    Generate three complete scrims for tomorrow.
 
-    Create 3 scrims tomorrow at 8 AM, 2 PM and 8 PM,
-    12 squads each, with 6 matches and 30-minute intervals.
+    Admin:
+    Change only the evening scrim to 9 PM.
 
-    Produce three scrim objects with start times:
+    Result:
+    Keep the morning and afternoon scrims unchanged.
+    Change the evening scrim to 21:00.
 
-    08:00
-    14:00
-    20:00
+    Admin:
+    Increase the last tournament capacity to 24 squads.
 
-    Use tomorrow's date for each event.
+    Result:
+    Preserve the remaining schedule and update only
+    the final tournament capacity.
 
     """
+
 
     try:
 
@@ -281,22 +333,33 @@ def understand_instruction(state: PlannerState):
 
         )
 
+        conversation_context = {
+
+            "current_draft": previous_draft,
+
+            "recent_turns": previous_messages,
+
+            "latest_message": state["instruction"]
+
+        }
+
         result = planner.invoke([
 
             (
-
                 "system",
-
                 system_prompt
-
             ),
 
             (
-
                 "human",
 
-                state["instruction"]
+                json.dumps(
 
+                    conversation_context,
+
+                    ensure_ascii=False
+
+                )
             )
 
         ])
@@ -335,7 +398,7 @@ def understand_instruction(state: PlannerState):
 
         logger.warning(
 
-            "Gemini planner error: %s",
+            "Gemini planning error: %s",
 
             type(exc).__name__
 
@@ -347,8 +410,8 @@ def understand_instruction(state: PlannerState):
 
             detail=(
 
-                "Gemini could not generate a plan. "
-                "Check your AI configuration or try again."
+                "Gemini could not process your instructions. "
+                "Please try again."
 
             )
 
@@ -397,20 +460,26 @@ def normalize_maps(requested_maps: list[str]):
 
 
 # ======================================================
-# GENERATE ONE SCRIM
+# GENERATE INDIVIDUAL SCRIM
 # ======================================================
 
 def build_scrim(item: ScrimInstruction):
 
     name = item.name.strip()
 
+
+    # Validate tournament name
+
     if not name or len(name) > 100:
 
         raise ValueError(
 
-            "Enter a valid scrim name."
+            "Tournament name must contain 1 to 100 characters."
 
         )
+
+
+    # Validate squad capacity
 
     if not 2 <= item.capacity <= MAX_CAPACITY:
 
@@ -420,13 +489,19 @@ def build_scrim(item: ScrimInstruction):
 
         )
 
+
+    # Validate match count
+
     if not 1 <= item.matches <= MAX_MATCHES:
 
         raise ValueError(
 
-            "Matches must be between 1 and 12."
+            "Number of matches must be between 1 and 12."
 
         )
+
+
+    # Validate interval
 
     if not 1 <= item.interval_minutes <= 1440:
 
@@ -435,6 +510,9 @@ def build_scrim(item: ScrimInstruction):
             "Interval must be between 1 and 1440 minutes."
 
         )
+
+
+    # Convert date and time into IST
 
     try:
 
@@ -450,9 +528,12 @@ def build_scrim(item: ScrimInstruction):
 
         raise ValueError(
 
-            "The tournament date or time is invalid."
+            "Invalid tournament date or time."
 
         ) from exc
+
+
+    # Reject past dates
 
     if start <= datetime.now(IST):
 
@@ -462,9 +543,20 @@ def build_scrim(item: ScrimInstruction):
 
         )
 
+
+    # Generate map rotation
+
     maps = normalize_maps(item.maps)
 
-    if len(maps) > item.matches and item.maps:
+    if (
+
+        len(maps) > item.matches
+
+        and item.maps
+
+        and maps != AVAILABLE_MAPS
+
+    ):
 
         raise ValueError(
 
@@ -472,7 +564,11 @@ def build_scrim(item: ScrimInstruction):
 
         )
 
+
     matches = []
+
+
+    # Generate individual match schedules
 
     for index in range(item.matches):
 
@@ -491,6 +587,9 @@ def build_scrim(item: ScrimInstruction):
             "starts_at": match_time.isoformat()
 
         })
+
+
+    # Prepare tournament creation payload
 
     tournament_data = {
 
@@ -520,7 +619,8 @@ def build_scrim(item: ScrimInstruction):
 
     }
 
-    # Validate using the existing tournament schema
+
+    # Validate against existing tournament schema
 
     try:
 
@@ -548,6 +648,7 @@ def build_scrim(item: ScrimInstruction):
 
         ) from exc
 
+
     return {
 
         "tournament": tournament_data,
@@ -558,18 +659,16 @@ def build_scrim(item: ScrimInstruction):
 
 
 # ======================================================
-# NODE 2 - GENERATE MATCH SCHEDULES
+# NODE 2 - GENERATE SCHEDULES
 # ======================================================
 
 def generate_schedules(state: PlannerState):
-
-    extracted = state["extracted"]
 
     try:
 
         instructions = TournamentInstruction.model_validate(
 
-            extracted
+            state["extracted"]
 
         )
 
@@ -585,7 +684,7 @@ def generate_schedules(state: PlannerState):
 
             raise ValueError(
 
-                "You can create up to 10 scrims at once."
+                "Maximum 10 scrims are allowed."
 
             )
 
@@ -598,6 +697,9 @@ def generate_schedules(state: PlannerState):
                 build_scrim(item)
 
             )
+
+
+        # Sort tournaments chronologically
 
         plans.sort(
 
@@ -618,7 +720,7 @@ def generate_schedules(state: PlannerState):
 
         }
 
-    except ValueError as exc:
+    except (ValueError, OverflowError) as exc:
 
         return {
 
@@ -649,13 +751,16 @@ def find_schedule_conflicts(
 
     now = datetime.now(IST)
 
+
     for plan in plans:
 
         tournament = plan["tournament"]
 
         name = tournament["name"]
 
-        interval = int(plan["interval_minutes"])
+        interval = int(
+            plan["interval_minutes"]
+        )
 
         matches = tournament["rounds"][0]["matches"]
 
@@ -677,6 +782,9 @@ def find_schedule_conflicts(
 
         )
 
+
+        # Check past start time
+
         if start <= now:
 
             conflicts.append(
@@ -685,7 +793,8 @@ def find_schedule_conflicts(
 
             )
 
-        # Check conflicts inside the proposed batch
+
+        # Check other proposed tournaments
 
         for previous in scheduled_blocks:
 
@@ -704,6 +813,7 @@ def find_schedule_conflicts(
 
                 )
 
+
         scheduled_blocks.append({
 
             "name": name,
@@ -714,7 +824,9 @@ def find_schedule_conflicts(
 
         })
 
-        # Check existing database schedules
+
+        # Check existing tournament schedules
+        # Existing matches are assumed to last 30 minutes.
 
         existing = db.execute(
 
@@ -784,6 +896,7 @@ def find_schedule_conflicts(
 
         ).mappings().all()
 
+
         for row in existing:
 
             existing_time = row["scheduled_at"]
@@ -806,11 +919,12 @@ def find_schedule_conflicts(
 
             )
 
+
     return list(dict.fromkeys(conflicts))
 
 
 # ======================================================
-# NODE 3 - CONFLICT DETECTION
+# NODE 3 - VALIDATE SCHEDULE
 # ======================================================
 
 def validate_schedule(state: PlannerState):
@@ -833,7 +947,7 @@ def validate_schedule(state: PlannerState):
 
 
 # ======================================================
-# CONDITIONAL ROUTING
+# LANGGRAPH CONDITIONAL ROUTING
 # ======================================================
 
 def after_understanding(state: PlannerState):
@@ -855,7 +969,7 @@ def after_scheduling(state: PlannerState):
 
 
 # ======================================================
-# LANGGRAPH WORKFLOW
+# CREATE LANGGRAPH WORKFLOW
 # ======================================================
 
 planner_workflow = StateGraph(PlannerState)
@@ -940,13 +1054,13 @@ planner_workflow.add_edge(
 )
 
 
-# Compile agent
+# Compile workflow
 
 tournament_graph = planner_workflow.compile()
 
 
 # ======================================================
-# RUN TOURNAMENT PLANNING AGENT
+# MAIN TOURNAMENT PLANNING FUNCTION
 # ======================================================
 
 def generate_tournament_plan(
@@ -955,13 +1069,17 @@ def generate_tournament_plan(
 
     admin_id: int,
 
-    instruction: str
+    instruction: str,
+
+    memory: dict | None = None
 
 ):
 
     initial_state: PlannerState = {
 
         "instruction": instruction.strip(),
+
+        "memory": memory or {},
 
         "admin_id": admin_id,
 
@@ -977,11 +1095,15 @@ def generate_tournament_plan(
 
     }
 
+
     result = tournament_graph.invoke(
 
         initial_state
 
     )
+
+
+    # Clarification required
 
     if result["clarification"]:
 
@@ -998,6 +1120,9 @@ def generate_tournament_plan(
             "conflicts": []
 
         }
+
+
+    # Scheduling conflicts
 
     if result["conflicts"]:
 
@@ -1020,6 +1145,9 @@ def generate_tournament_plan(
 
         }
 
+
+    # Valid tournament plan
+
     return {
 
         "success": True,
@@ -1029,7 +1157,7 @@ def generate_tournament_plan(
         "message": (
 
             "Plan generated successfully. "
-            "Review the schedule before approval."
+            "You can modify the schedule or approve it."
 
         ),
 

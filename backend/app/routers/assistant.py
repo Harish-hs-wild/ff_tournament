@@ -1,26 +1,11 @@
 import logging
-
-
 import json
 
+from datetime import datetime
+
+from contextlib import contextmanager
+
 from uuid import UUID, uuid4
-
-from pydantic import ValidationError
-
-from sqlalchemy.exc import IntegrityError
-
-from app.agents.tournament_agent import (
-    generate_tournament_plan,
-    find_schedule_conflicts
-)
-
-from app.schemas.tournament import (
-    TournamentCreate
-)
-
-from app.services.tournament_service import (
-    create_tournament
-)
 
 from fastapi import (
     APIRouter,
@@ -31,10 +16,16 @@ from fastapi import (
     Response
 )
 
-from pydantic import BaseModel, Field
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationError
+)
 
 from sqlalchemy import text
+
 from sqlalchemy.orm import Session
+
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import get_db
@@ -46,7 +37,23 @@ from app.utils.security import (
     limiter
 )
 
-from app.agents.assistant_agent import run_assistant
+from app.agents.assistant_agent import (
+    run_assistant
+)
+
+from app.agents.tournament_agent import (
+    IST,
+    generate_tournament_plan,
+    find_schedule_conflicts
+)
+
+from app.schemas.tournament import (
+    TournamentCreate
+)
+
+from app.services.tournament_service import (
+    create_tournament
+)
 
 
 logger = logging.getLogger(__name__)
@@ -66,7 +73,7 @@ router = APIRouter(
 
 
 # ======================================================
-# QUESTION VALIDATION
+# INPUT VALIDATION
 # ======================================================
 
 class AssistantQuestion(BaseModel):
@@ -88,6 +95,25 @@ class AssistantQuestion(BaseModel):
         le=9223372036854775807
 
     )
+
+
+class Revision(BaseModel):
+
+    revision: UUID
+
+
+class PlannerInput(Revision):
+
+    instruction: str = Field(
+
+        min_length=1,
+
+        max_length=3000
+
+    )
+
+
+EMPTY_REVISION = UUID(int=0)
 
 
 # ======================================================
@@ -122,8 +148,11 @@ def assistant_tournaments(
             WHERE organizer_id = :admin_id
 
             AND status NOT IN (
+
                 'draft',
+
                 'cancelled'
+
             )
 
             ORDER BY
@@ -141,6 +170,7 @@ def assistant_tournaments(
         }
 
     ).mappings().all()
+
 
     return [
 
@@ -166,8 +196,11 @@ def ask_assistant(
     data: AssistantQuestion,
 
     csrf_token: str = Header(
+
         ...,
+
         alias="X-CSRF-Token"
+
     ),
 
     admin=Depends(require_admin),
@@ -178,13 +211,7 @@ def ask_assistant(
 
     response.headers["Cache-Control"] = "no-store"
 
-    verify_csrf(
-
-        request,
-
-        csrf_token
-
-    )
+    verify_csrf(request, csrf_token)
 
     question = data.question.strip()
 
@@ -198,9 +225,8 @@ def ask_assistant(
 
         )
 
-    try:
 
-        # Verify tournament ownership
+    try:
 
         if data.tournament_id:
 
@@ -217,8 +243,11 @@ def ask_assistant(
                     AND organizer_id = :admin_id
 
                     AND status NOT IN (
+
                         'draft',
+
                         'cancelled'
+
                     )
 
                 """),
@@ -243,7 +272,8 @@ def ask_assistant(
 
                 )
 
-        result = run_assistant(
+
+        return run_assistant(
 
             db=db,
 
@@ -254,8 +284,6 @@ def ask_assistant(
             tournament_id=data.tournament_id
 
         )
-
-        return result
 
     except SQLAlchemyError as exc:
 
@@ -277,27 +305,500 @@ def ask_assistant(
 
         ) from exc
 
+
 # ======================================================
-# AI TOURNAMENT PLANNER INPUT
+# DATABASE TRANSACTION MANAGEMENT
 # ======================================================
 
-class PlannerInput(BaseModel):
+@contextmanager
+def planner_transaction(db: Session):
 
-    instruction: str = Field(
+    try:
 
-        min_length=5,
+        yield
 
-        max_length=3000
+        db.commit()
+
+    except SQLAlchemyError as exc:
+
+        db.rollback()
+
+        original = getattr(exc, "orig", None)
+
+        logger.error(
+
+            "Planner database error: %s SQLSTATE=%s",
+
+            type(exc).__name__,
+
+            getattr(original, "sqlstate", None)
+
+        )
+
+        raise HTTPException(
+
+            status_code=500,
+
+            detail=(
+
+                "Planner database error. "
+                "Check the database tables and refresh."
+
+            )
+
+        ) from exc
+
+    except Exception:
+
+        db.rollback()
+
+        raise
+
+
+# ======================================================
+# LOAD CONVERSATION MEMORY
+# ======================================================
+
+def read_memory(
+
+    db: Session,
+
+    admin_id: int,
+
+    lock: bool = False
+
+):
+
+    query = """
+
+        SELECT
+
+            m.revision,
+
+            m.state,
+
+            m.plan_id,
+
+            p.expires_at,
+
+            COALESCE(
+
+                p.expires_at > clock_timestamp(),
+
+                FALSE
+
+            ) AS live
+
+        FROM arenaai.planner_memory m
+
+        LEFT JOIN arenaai.assistant_plans p
+
+            ON p.id = m.plan_id
+
+            AND p.admin_id = m.admin_id
+
+        WHERE m.admin_id = :uid
+
+    """
+
+    if lock:
+
+        query += " FOR UPDATE OF m"
+
+
+    row = db.execute(
+
+        text(query),
+
+        {
+
+            "uid": admin_id
+
+        }
+
+    ).mappings().first()
+
+
+    if row is None:
+
+        return {
+
+            "revision": EMPTY_REVISION,
+
+            "state": {},
+
+            "plan_id": None,
+
+            "expires_at": None,
+
+            "live": False
+
+        }
+
+    return row
+
+
+# ======================================================
+# FORMAT CONVERSATION RESPONSE
+# ======================================================
+
+def format_memory(row):
+
+    state = row["state"]
+
+    status = state.get("status", "empty")
+
+
+    if status == "ready" and not row["live"]:
+
+        status = "expired"
+
+
+    if status == "expired":
+
+        message = (
+
+            "Approval expired. Send a revision "
+            "or regenerate the draft."
+
+        )
+
+    else:
+
+        message = state.get("message", "")
+
+
+    return {
+
+        "revision": str(row["revision"]),
+
+        "status": status,
+
+        "success": status in ("ready", "created"),
+
+        "message": message,
+
+        "turns": state.get("turns", []),
+
+        "plans": state.get("plans", []),
+
+        "conflicts": state.get("conflicts", []),
+
+        "plan_id": (
+
+            str(row["plan_id"])
+
+            if row["live"] and status == "ready"
+
+            else None
+
+        ),
+
+        "expires_at": row["expires_at"],
+
+        "tournaments": state.get("tournaments", [])
+
+    }
+
+
+# ======================================================
+# VERIFY CONVERSATION VERSION
+# Prevent stale approvals from another browser tab
+# ======================================================
+
+def check_revision(row, revision: UUID):
+
+    if str(row["revision"]) != str(revision):
+
+        raise HTTPException(
+
+            status_code=409,
+
+            detail=(
+
+                "This conversation was updated elsewhere. "
+                "Reload the latest draft."
+
+            )
+
+        )
+
+
+# ======================================================
+# LOCK ADMIN CONVERSATION
+# ======================================================
+
+def lock_memory(
+
+    db: Session,
+
+    admin_id: int,
+
+    revision: UUID
+
+):
+
+    db.execute(
+
+        text("""
+
+            SELECT pg_advisory_xact_lock(
+
+                CAST(:uid AS BIGINT)
+
+            )
+
+        """),
+
+        {
+
+            "uid": admin_id
+
+        }
+
+    )
+
+
+    row = read_memory(
+
+        db,
+
+        admin_id,
+
+        lock=True
+
+    )
+
+    check_revision(row, revision)
+
+    return row
+
+
+# ======================================================
+# SAVE CONVERSATION MEMORY
+# ======================================================
+
+def save_memory(
+
+    db: Session,
+
+    admin_id: int,
+
+    state: dict,
+
+    plan_id: UUID | None = None
+
+):
+
+    db.execute(
+
+        text("""
+
+            INSERT INTO arenaai.planner_memory (
+
+                admin_id,
+
+                revision,
+
+                state,
+
+                plan_id
+
+            )
+
+            VALUES (
+
+                :uid,
+
+                :revision,
+
+                CAST(:state AS JSONB),
+
+                :pid
+
+            )
+
+            ON CONFLICT (admin_id)
+
+            DO UPDATE SET
+
+                revision = EXCLUDED.revision,
+
+                state = EXCLUDED.state,
+
+                plan_id = EXCLUDED.plan_id,
+
+                updated_at = clock_timestamp()
+
+        """),
+
+        {
+
+            "uid": admin_id,
+
+            "revision": uuid4(),
+
+            "state": json.dumps(
+
+                state,
+
+                ensure_ascii=False
+
+            ),
+
+            "pid": plan_id
+
+        }
+
+    )
+
+
+    return format_memory(
+
+        read_memory(db, admin_id)
 
     )
 
 
 # ======================================================
-# GENERATE TOURNAMENT PLAN
+# REMOVE PREVIOUS APPROVAL PLAN
 # ======================================================
 
+def remove_plan(
+
+    db: Session,
+
+    admin_id: int,
+
+    plan_id: UUID | None
+
+):
+
+    if plan_id is None:
+
+        return
+
+
+    db.execute(
+
+        text("""
+
+            DELETE FROM arenaai.assistant_plans
+
+            WHERE id = :pid
+
+            AND admin_id = :uid
+
+        """),
+
+        {
+
+            "pid": plan_id,
+
+            "uid": admin_id
+
+        }
+
+    )
+
+
 # ======================================================
-# GENERATE TOURNAMENT PLAN
+# CREATE COMPACT MEMORY FOR GEMINI
+# ======================================================
+
+def compact_plans(plans: list[dict]):
+
+    draft = []
+
+    for plan in plans:
+
+        tournament = plan["tournament"]
+
+        matches = tournament["rounds"][0]["matches"]
+
+        start = datetime.fromisoformat(
+
+            matches[0]["starts_at"]
+
+        ).astimezone(IST)
+
+
+        draft.append({
+
+            "name": tournament["name"],
+
+            "capacity": tournament["capacity"],
+
+            "date": start.date().isoformat(),
+
+            "start_time": start.strftime("%H:%M"),
+
+            "interval_minutes": plan["interval_minutes"],
+
+            "matches": len(matches),
+
+            "maps": [
+
+                match["map"]
+
+                for match in matches
+
+            ]
+
+        })
+
+    return draft
+
+
+# ======================================================
+# CREATE CONVERSATION MESSAGE
+# ======================================================
+
+def create_turn(role: str, message: str):
+
+    return {
+
+        "role": role,
+
+        "text": message,
+
+        "at": datetime.now(IST).isoformat()
+
+    }
+
+
+# ======================================================
+# RESTORE CURRENT CONVERSATION
+# ======================================================
+
+@router.get("/plans/current")
+def current_plan(
+
+    response: Response,
+
+    admin=Depends(require_admin),
+
+    db: Session = Depends(get_db)
+
+):
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return format_memory(
+
+        read_memory(
+
+            db,
+
+            admin.user_id
+
+        )
+
+    )
+
+
+# ======================================================
+# GENERATE OR MODIFY TOURNAMENT PLAN
 # ======================================================
 
 @router.post("/plans")
@@ -326,527 +827,336 @@ def generate_plan(
 
     response.headers["Cache-Control"] = "no-store"
 
-
-    # ==================================================
-    # VERIFY CSRF TOKEN
-    # ==================================================
-
-    verify_csrf(
-
-        request,
-
-        csrf_token
-
-    )
-
-
-    # ==================================================
-    # VALIDATE INSTRUCTION
-    # ==================================================
+    verify_csrf(request, csrf_token)
 
     instruction = data.instruction.strip()
 
-    if len(instruction) < 5:
+    if not instruction:
 
         raise HTTPException(
 
             status_code=422,
 
-            detail="Enter valid tournament instructions."
+            detail="Enter a tournament instruction."
 
         )
 
 
     admin_id = admin.user_id
 
-    stage = "database connection"
+
+    # Retrieve previous conversation
+
+    previous = read_memory(
+
+        db,
+
+        admin_id
+
+    )
+
+    check_revision(
+
+        previous,
+
+        data.revision
+
+    )
+
+    memory = previous["state"]
 
 
-    try:
+    if memory.get("status") == "created":
 
-        # ==============================================
-        # CHECK DATABASE CONNECTION
-        # ==============================================
+        raise HTTPException(
 
-        database_info = db.execute(
+            status_code=409,
 
-            text("""
+            detail=(
 
-                SELECT
+                "This plan has already been created. "
+                "Start a new planner chat."
 
-                    current_database() AS database_name,
-
-                    to_regclass(
-                        'arenaai.assistant_plans'
-                    ) IS NOT NULL AS table_exists
-
-            """)
-
-        ).mappings().one()
-
-
-        logger.info(
-
-            "Planner database connected. Table exists: %s",
-
-            database_info["table_exists"]
+            )
 
         )
 
 
-        if not database_info["table_exists"]:
+    # Release the initial read transaction before Gemini
 
-            raise HTTPException(
+    db.rollback()
 
-                status_code=500,
 
-                detail=(
+    user_turn = create_turn(
 
-                    "The assistant_plans table is missing "
-                    "from the connected database."
+        "admin",
 
-                )
+        instruction
+
+    )
+
+
+    # Execute LangGraph with previous memory
+
+    result = generate_tournament_plan(
+
+        db=db,
+
+        admin_id=admin_id,
+
+        instruction=instruction,
+
+        memory=memory
+
+    )
+
+
+    plans = result["plans"]
+
+
+    with planner_transaction(db):
+
+        # Check whether another request modified the plan
+
+        old = lock_memory(
+
+            db,
+
+            admin_id,
+
+            data.revision
+
+        )
+
+
+        # Invalidate the previous approval
+
+        remove_plan(
+
+            db,
+
+            admin_id,
+
+            old["plan_id"]
+
+        )
+
+
+        plan_id = None
+
+
+        # Store only valid plans for approval
+
+        if result["success"] and plans:
+
+            plan_id = uuid4()
+
+            db.execute(
+
+                text("""
+
+                    INSERT INTO arenaai.assistant_plans (
+
+                        id,
+
+                        admin_id,
+
+                        payload,
+
+                        expires_at
+
+                    )
+
+                    VALUES (
+
+                        :pid,
+
+                        :uid,
+
+                        CAST(:payload AS JSONB),
+
+                        clock_timestamp()
+                        + INTERVAL '15 minutes'
+
+                    )
+
+                """),
+
+                {
+
+                    "pid": plan_id,
+
+                    "uid": admin_id,
+
+                    "payload": json.dumps(
+
+                        plans,
+
+                        ensure_ascii=False
+
+                    )
+
+                }
 
             )
 
 
-        # ==============================================
-        # CHECK REQUIRED TABLE COLUMNS
-        # ==============================================
+        # Save AI response
 
-        stage = "checking assistant_plans columns"
+        assistant_turn = create_turn(
 
-        columns = db.execute(
+            "assistant",
 
-            text("""
+            result["message"]
 
-                SELECT column_name
-
-                FROM information_schema.columns
-
-                WHERE table_schema = 'arenaai'
-
-                AND table_name = 'assistant_plans'
-
-            """)
-
-        ).scalars().all()
+        )
 
 
-        required_columns = {
+        previous_turns = memory.get("turns", [])
 
-            "id",
 
-            "admin_id",
+        # Keep the latest 40 messages
 
-            "payload",
+        conversation = (
 
-            "expires_at"
+            previous_turns +
+
+            [
+
+                user_turn,
+
+                assistant_turn
+
+            ]
+
+        )[-40:]
+
+
+        updated_memory = {
+
+            "status": result["status"],
+
+            "message": result["message"],
+
+            "conflicts": result["conflicts"],
+
+            "plans": plans,
+
+            "draft": (
+
+                compact_plans(plans)
+
+                if plans
+
+                else memory.get("draft", [])
+
+            ),
+
+            "turns": conversation
 
         }
 
 
-        missing_columns = required_columns - set(columns)
-
-
-        if missing_columns:
-
-            logger.error(
-
-                "Missing or inaccessible planner columns: %s",
-
-                sorted(missing_columns)
-
-            )
-
-            raise HTTPException(
-
-                status_code=500,
-
-                detail=(
-
-                    "Missing or inaccessible planner columns: "
-
-                    + ", ".join(sorted(missing_columns))
-
-                )
-
-            )
-
-
-        # ==============================================
-        # GENERATE PLAN USING GEMINI AND LANGGRAPH
-        # ==============================================
-
-        stage = "generating plan and checking conflicts"
-
-        result = generate_tournament_plan(
+        view = save_memory(
 
             db=db,
 
             admin_id=admin_id,
 
-            instruction=instruction
+            state=updated_memory,
+
+            plan_id=plan_id
 
         )
 
 
-        # ==============================================
-        # CHECK AI RESPONSE
-        # ==============================================
-
-        if not result.get("success"):
-
-            return result
-
-
-        plans = result.get("plans")
-
-
-        if not isinstance(plans, list) or not plans:
-
-            raise HTTPException(
-
-                status_code=422,
-
-                detail="Gemini returned an empty tournament plan."
-
-            )
-
-
-        # ==============================================
-        # GENERATE UNIQUE PLAN ID
-        # ==============================================
-
-        plan_id = uuid4()
-
-
-        # ==============================================
-        # CONVERT PLAN INTO JSON
-        # ==============================================
-
-        stage = "converting plan to JSON"
-
-        payload = json.dumps(
-
-            plans,
-
-            ensure_ascii=False,
-
-            allow_nan=False
-
-        )
-
-
-        # ==============================================
-        # REMOVE CURRENT ADMIN'S EXPIRED PLANS
-        # ==============================================
-
-        stage = "removing expired plans"
-
-        db.execute(
-
-            text("""
-
-                DELETE FROM arenaai.assistant_plans
-
-                WHERE admin_id = :admin_id
-
-                AND expires_at <= clock_timestamp()
-
-            """),
-
-            {
-
-                "admin_id": admin_id
-
-            }
-
-        )
-
-
-        # ==============================================
-        # SAVE PROPOSED TOURNAMENT PLAN
-        # ==============================================
-
-        stage = "inserting assistant plan"
-
-        saved_plan = db.execute(
-
-            text("""
-
-                INSERT INTO arenaai.assistant_plans (
-
-                    id,
-
-                    admin_id,
-
-                    payload,
-
-                    expires_at
-
-                )
-
-                VALUES (
-
-                    CAST(:plan_id AS UUID),
-
-                    :admin_id,
-
-                    CAST(:payload AS JSONB),
-
-                    clock_timestamp() + INTERVAL '15 minutes'
-
-                )
-
-                RETURNING
-
-                    id,
-
-                    expires_at
-
-            """),
-
-            {
-
-                "plan_id": str(plan_id),
-
-                "admin_id": admin_id,
-
-                "payload": payload
-
-            }
-
-        ).mappings().one()
-
-
-        # ==============================================
-        # COMMIT DATABASE TRANSACTION
-        # ==============================================
-
-        stage = "committing assistant plan"
-
-        db.commit()
-
-
-        logger.info(
-
-            "Tournament plan saved successfully."
-
-        )
-
-
-        # ==============================================
-        # RETURN PLAN TO FRONTEND
-        # ==============================================
-
-        return {
-
-            "success": True,
-
-            "status": "ready",
-
-            "message": (
-
-                "Tournament plan generated successfully. "
-                "Review the schedule before approval."
-
-            ),
-
-            "plan_id": str(saved_plan["id"]),
-
-            "expires_at": saved_plan["expires_at"],
-
-            "expires_in_minutes": 15,
-
-            "plans": plans,
-
-            "conflicts": []
-
-        }
-
-
-    # ==================================================
-    # HANDLE HTTP ERRORS
-    # ==================================================
-
-    except HTTPException:
-
-        db.rollback()
-
-        raise
-
-
-    # ==================================================
-    # HANDLE DATABASE ERRORS
-    # ==================================================
-
-    except SQLAlchemyError as exc:
-
-        db.rollback()
-
-
-        original = getattr(
-
-            exc,
-
-            "orig",
-
-            None
-
-        )
-
-
-        sqlstate = getattr(
-
-            original,
-
-            "sqlstate",
-
-            None
-
-        )
-
-
-        diagnostics = getattr(
-
-            original,
-
-            "diag",
-
-            None
-
-        )
-
-
-        logger.error(
-
-            "PLANNER ERROR | Stage=%s | "
-            "Type=%s | SQLSTATE=%s | "
-            "Table=%s | Column=%s | Constraint=%s",
-
-            stage,
-
-            type(exc).__name__,
-
-            sqlstate,
-
-            getattr(
-                diagnostics,
-                "table_name",
-                None
-            ),
-
-            getattr(
-                diagnostics,
-                "column_name",
-                None
-            ),
-
-            getattr(
-                diagnostics,
-                "constraint_name",
-                None
-            )
-
-        )
-
-
-        # Specific database error messages
-
-        error_messages = {
-
-            "42P01": (
-                "A required database table does not exist."
-            ),
-
-            "42703": (
-                "A required database column does not exist."
-            ),
-
-            "23503": (
-                "A database foreign key constraint failed."
-            ),
-
-            "23502": (
-                "A required database value is missing."
-            ),
-
-            "23505": (
-                "A duplicate database record was detected."
-            ),
-
-            "42501": (
-                "The database account has insufficient permissions."
-            ),
-
-            "42804": (
-                "A database column has an incompatible data type."
-            ),
-
-            "22P02": (
-                "Invalid UUID, JSON or database input."
-            ),
-
-            "42601": (
-                "A database query contains a syntax error."
-            )
-
-        }
-
-
-        message = error_messages.get(
-
-            sqlstate,
-
-            "A database operation failed."
-
-        )
-
-
-        raise HTTPException(
-
-            status_code=500,
-
-            detail=f"{message} Stage: {stage}."
-
-        ) from exc
-
-
-    # ==================================================
-    # HANDLE JSON SERIALIZATION ERRORS
-    # ==================================================
-
-    except (TypeError, ValueError) as exc:
-
-        db.rollback()
-
-        logger.error(
-
-            "Planner validation error | Stage=%s | Type=%s",
-
-            stage,
-
-            type(exc).__name__
-
-        )
-
-        raise HTTPException(
-
-            status_code=422,
-
-            detail=f"Invalid tournament data during {stage}."
-
-        ) from exc
+    return view
 
 
 # ======================================================
-# APPROVE AND CREATE TOURNAMENTS
+# START NEW CONVERSATION
 # ======================================================
 
-@router.post("/plans/{plan_id}/approve")
-@limiter.limit("10/minute")
-def approve_plan(
+@router.post("/plans/reset")
+def reset_plan(
+
+    request: Request,
+
+    response: Response,
+
+    data: Revision,
+
+    csrf_token: str = Header(
+
+        ...,
+
+        alias="X-CSRF-Token"
+
+    ),
+
+    admin=Depends(require_admin),
+
+    db: Session = Depends(get_db)
+
+):
+
+    response.headers["Cache-Control"] = "no-store"
+
+    verify_csrf(request, csrf_token)
+
+    admin_id = admin.user_id
+
+
+    with planner_transaction(db):
+
+        old = lock_memory(
+
+            db,
+
+            admin_id,
+
+            data.revision
+
+        )
+
+        remove_plan(
+
+            db,
+
+            admin_id,
+
+            old["plan_id"]
+
+        )
+
+        view = save_memory(
+
+            db,
+
+            admin_id,
+
+            {}
+
+        )
+
+
+    return {
+
+        **view,
+
+        "success": True,
+
+        "message": "New planner conversation started."
+
+    }
+
+
+# ======================================================
+# DISCARD PROPOSED PLAN
+# ======================================================
+
+@router.delete("/plans/{plan_id}")
+def discard_plan(
 
     plan_id: UUID,
 
@@ -870,42 +1180,135 @@ def approve_plan(
 
     response.headers["Cache-Control"] = "no-store"
 
-    verify_csrf(
+    verify_csrf(request, csrf_token)
 
-        request,
+    admin_id = admin.user_id
 
-        csrf_token
 
-    )
+    with planner_transaction(db):
 
-    try:
+        row = read_memory(
 
-        # Serialize simultaneous AI approvals
-        # for the same administrator
+            db,
 
-        db.execute(
+            admin_id,
 
-            text("""
+            lock=True
 
-                SELECT pg_advisory_xact_lock(
+        )
 
-                    CAST(:admin_id AS BIGINT)
+        if row["plan_id"] != plan_id:
 
-                )
+            raise HTTPException(
 
-            """),
+                status_code=409,
 
-            {
+                detail="This draft is no longer current."
 
-                "admin_id": admin.user_id
+            )
 
-            }
+        remove_plan(
+
+            db,
+
+            admin_id,
+
+            plan_id
+
+        )
+
+        view = save_memory(
+
+            db,
+
+            admin_id,
+
+            {}
 
         )
 
 
-        # Consume the plan exactly once
-        # Rollback restores it if creation fails
+    return {
+
+        **view,
+
+        "success": True,
+
+        "message": "Draft and conversation cleared."
+
+    }
+
+
+# ======================================================
+# APPROVE AND CREATE TOURNAMENTS
+# ======================================================
+
+@router.post("/plans/{plan_id}/approve")
+@limiter.limit("10/minute")
+def approve_plan(
+
+    plan_id: UUID,
+
+    request: Request,
+
+    response: Response,
+
+    data: Revision,
+
+    csrf_token: str = Header(
+
+        ...,
+
+        alias="X-CSRF-Token"
+
+    ),
+
+    admin=Depends(require_admin),
+
+    db: Session = Depends(get_db)
+
+):
+
+    response.headers["Cache-Control"] = "no-store"
+
+    verify_csrf(request, csrf_token)
+
+    admin_id = admin.user_id
+
+
+    with planner_transaction(db):
+
+        row = lock_memory(
+
+            db,
+
+            admin_id,
+
+            data.revision
+
+        )
+
+
+        # Reject old approvals
+
+        if (
+
+            row["plan_id"] != plan_id
+
+            or row["state"].get("status") != "ready"
+
+        ):
+
+            raise HTTPException(
+
+                status_code=409,
+
+                detail="Review the latest draft before approval."
+
+            )
+
+
+        # Consume approval exactly once
 
         plans = db.scalar(
 
@@ -913,9 +1316,9 @@ def approve_plan(
 
                 DELETE FROM arenaai.assistant_plans
 
-                WHERE id = :plan_id
+                WHERE id = :pid
 
-                AND admin_id = :admin_id
+                AND admin_id = :uid
 
                 AND expires_at > clock_timestamp()
 
@@ -925,15 +1328,18 @@ def approve_plan(
 
             {
 
-                "plan_id": plan_id,
+                "pid": plan_id,
 
-                "admin_id": admin.user_id
+                "uid": admin_id
 
             }
 
         )
 
-        if plans is None:
+
+        # Ensure stored payload matches the preview
+
+        if not plans or plans != row["state"]["plans"]:
 
             raise HTTPException(
 
@@ -941,34 +1347,21 @@ def approve_plan(
 
                 detail=(
 
-                    "Plan expired, already approved "
-                    "or unavailable. Generate a new plan."
+                    "Plan expired or changed. "
+                    "Generate a fresh preview."
 
                 )
 
             )
 
 
-        # Validate stored plan
-
-        if not isinstance(plans, list) or not plans:
-
-            raise HTTPException(
-
-                status_code=422,
-
-                detail="Invalid tournament plan."
-
-            )
-
-
-        # Recheck conflicts immediately before creation
+        # Recheck scheduling conflicts
 
         conflicts = find_schedule_conflicts(
 
             db=db,
 
-            admin_id=admin.user_id,
+            admin_id=admin_id,
 
             plans=plans
 
@@ -985,238 +1378,145 @@ def approve_plan(
             )
 
 
-        # Validate all tournaments before insertion
+        # Validate and create tournaments
 
-        validated = [
+        try:
 
-            TournamentCreate.model_validate(
+            validated = [
 
-                plan["tournament"]
+                TournamentCreate.model_validate(
 
-            )
+                    plan["tournament"]
 
-            for plan in plans
+                )
 
-        ]
+                for plan in plans
+
+            ]
+
+            created = []
+
+            for tournament in validated:
+
+                result = create_tournament(
+
+                    db=db,
+
+                    data=tournament,
+
+                    admin=admin,
+
+                    commit=False
+
+                )
+
+                created.append(result)
+
+        except (ValueError, ValidationError) as exc:
+
+            raise HTTPException(
+
+                status_code=422,
+
+                detail=(
+
+                    "Tournament validation failed. "
+                    "Review the proposed schedule."
+
+                )
+
+            ) from exc
 
 
-        created = []
+        # Record successful execution
+
+        message = (
+
+            f"{len(created)} tournament(s) created successfully. "
+            "Registration is open."
+
+        )
 
 
-        # Create tournaments using existing service
+        state = {
 
-        for tournament in validated:
+            "status": "created",
 
-            result = create_tournament(
+            "message": message,
 
-                db=db,
+            "tournaments": [
 
-                data=tournament,
+                {
 
-                admin=admin,
+                    "id": tournament["id"],
 
-                commit=False
+                    "name": tournament["name"]
 
-            )
+                }
 
-            created.append(result)
+                for tournament in created
 
+            ],
 
-        # Save all tournaments together
+            "turns": (
 
-        db.commit()
+                row["state"].get("turns", [])
 
+                + [
 
-        return {
+                    create_turn(
 
-            "success": True,
+                        "assistant",
 
-            "message": (
+                        message
 
-                f"{len(created)} tournament(s) "
-                "created successfully."
+                    )
 
-            ),
+                ]
 
-            "total_tournaments": len(created),
-
-            "total_slots": sum(
-
-                item["total_slots"]
-
-                for item in created
-
-            ),
-
-            "total_groups": sum(
-
-                item["total_groups"]
-
-                for item in created
-
-            ),
-
-            "total_matches": sum(
-
-                item["total_matches"]
-
-                for item in created
-
-            ),
-
-            "tournaments": created
+            )[-40:]
 
         }
 
-    except HTTPException:
 
-        db.rollback()
+        view = save_memory(
 
-        raise
+            db,
 
-    except (ValueError, ValidationError) as exc:
+            admin_id,
 
-        db.rollback()
-
-        raise HTTPException(
-
-            status_code=422,
-
-            detail=(
-
-                "Tournament validation failed. "
-                "Please generate a new plan."
-
-            )
-
-        ) from exc
-
-    except IntegrityError as exc:
-
-        db.rollback()
-
-        logger.error(
-
-            "AI tournament integrity error: %s",
-
-            type(exc).__name__
+            state
 
         )
 
-        raise HTTPException(
 
-            status_code=409,
+        view["total_tournaments"] = len(created)
 
-            detail=(
+        view["total_slots"] = sum(
 
-                "Tournament data conflicts with "
-                "database constraints."
+            item["total_slots"]
 
-            )
-
-        ) from exc
-
-    except SQLAlchemyError as exc:
-
-        db.rollback()
-
-        logger.error(
-
-            "AI tournament database error: %s",
-
-            type(exc).__name__
+            for item in created
 
         )
 
-        raise HTTPException(
+        view["total_groups"] = sum(
 
-            status_code=500,
+            item["total_groups"]
 
-            detail=(
-
-                "Unable to create tournaments. "
-                "The transaction was rolled back."
-
-            )
-
-        ) from exc
-
-
-# ======================================================
-# DISCARD PROPOSED PLAN
-# ======================================================
-
-@router.delete("/plans/{plan_id}")
-def discard_plan(
-
-    plan_id: UUID,
-
-    request: Request,
-
-    csrf_token: str = Header(
-
-        ...,
-
-        alias="X-CSRF-Token"
-
-    ),
-
-    admin=Depends(require_admin),
-
-    db: Session = Depends(get_db)
-
-):
-
-    verify_csrf(
-
-        request,
-
-        csrf_token
-
-    )
-
-    try:
-
-        db.execute(
-
-            text("""
-
-                DELETE FROM arenaai.assistant_plans
-
-                WHERE id = :plan_id
-
-                AND admin_id = :admin_id
-
-            """),
-
-            {
-
-                "plan_id": plan_id,
-
-                "admin_id": admin.user_id
-
-            }
+            for item in created
 
         )
 
-        db.commit()
+        view["total_matches"] = sum(
 
-        return {
+            item["total_matches"]
 
-            "success": True,
+            for item in created
 
-            "message": "Plan discarded."
+        )
 
-        }
+        view["tournaments"] = created
 
-    except SQLAlchemyError as exc:
 
-        db.rollback()
-
-        raise HTTPException(
-
-            status_code=500,
-
-            detail="Unable to discard the plan."
-
-        ) from exc
+    return view

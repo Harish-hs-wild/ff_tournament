@@ -10602,339 +10602,546 @@ if (
 // AGENTIC AI TOURNAMENT PLANNER
 // ======================================================
 
+// ======================================================
+// CONVERSATIONAL AI TOURNAMENT PLANNER
+// ======================================================
+
 function initializeTournamentPlanner() {
 
-    const form = document.querySelector(
-        "#ai-form"
-    );
+    // ======================================================
+    // ELEMENTS
+    // ======================================================
 
-    const input = document.querySelector(
-        "#ai-instruction"
-    );
+    const byId = id => document.getElementById(id);
 
-    const preview = document.querySelector(
-        "#ai-plan"
-    );
+    const form = byId("ai-form");
 
-    const actions = document.querySelector(
-        "#ai-actions"
-    );
+    if (!form || form.dataset.boundPlanner) {
+        return;
+    }
 
-    const generateButton = document.querySelector(
-        "#generate-plan"
-    );
+    const input = byId("ai-instruction");
 
-    const approveButton = document.querySelector(
-        "#approve-plan"
-    );
+    const send = byId("generate-plan");
 
-    const discardButton = document.querySelector(
-        "#discard-plan"
-    );
+    const example = byId("example-plan");
 
-    const exampleButton = document.querySelector(
-        "#example-plan"
-    );
+    const preview = byId("ai-plan");
+
+    const actions = byId("ai-actions");
+
+    const approve = byId("approve-plan");
+
+    const discard = byId("discard-plan");
+
+    const status = form.querySelector(".form-status");
+
+
+    // ======================================================
+    // VALIDATE HTML ELEMENTS
+    // ======================================================
 
     if (
-
-        !form ||
         !input ||
+        !send ||
+        !example ||
         !preview ||
         !actions ||
-        !generateButton ||
-        !approveButton ||
-        !discardButton ||
-        !exampleButton
-
+        !approve ||
+        !discard ||
+        !status
     ) {
 
         console.error(
-            "Tournament planner HTML elements are missing."
+            "Missing tournament planner controls."
         );
 
         return;
-
     }
 
+    // Prevent duplicate initialization
 
-    const status = form.querySelector(
-        ".form-status"
-    );
+    form.dataset.boundPlanner = "true";
 
+    input.minLength = 1;
 
-    let currentPlanId = null;
+    input.maxLength = 3000;
 
-    let busy = false;
-
-
-    const apiBase =
-        "/api/v1/admin/assistant/plans";
+    input.readOnly = false;
 
 
-    // ==================================================
-    // FORMAT MATCH TIME
-    // ==================================================
+    // ======================================================
+    // API CONFIGURATION
+    // ======================================================
 
-    const plannerClock = new Intl.DateTimeFormat(
+    const base = "/api/v1/admin/assistant/plans";
+
+
+    // ======================================================
+    // INDIAN STANDARD TIME
+    // ======================================================
+
+    const clock = new Intl.DateTimeFormat(
 
         "en-IN",
 
         {
-
             timeZone: "Asia/Kolkata",
-
             dateStyle: "medium",
-
             timeStyle: "short",
-
             hour12: true
-
         }
 
     );
 
 
-    // ==================================================
-    // DISPLAY STATUS
-    // ==================================================
+    // ======================================================
+    // PLANNER STATE
+    // ======================================================
 
-    function setStatus(
-        message,
-        error = false
-    ) {
+    let memory = null;
 
-        status.textContent = message;
+    let busy = false;
+
+    let timer;
+
+
+    // ======================================================
+    // SAFE HTML ELEMENT CREATION
+    // ======================================================
+
+    function el(tag, text = "", cls = "") {
+
+        const node = document.createElement(tag);
+
+        node.textContent = text;
+
+        node.className = cls;
+
+        return node;
+    }
+
+
+    // ======================================================
+    // CREATE CONVERSATION HISTORY
+    // ======================================================
+
+    const log = el("div");
+
+    log.id = "planner-conversation";
+
+    log.setAttribute("role", "log");
+
+    log.setAttribute(
+        "aria-label",
+        "Planner history"
+    );
+
+    log.setAttribute(
+        "aria-live",
+        "polite"
+    );
+
+    form.prepend(
+
+        el(
+            "p",
+            "Recent messages and draft details are sent to Gemini. "
+            + "Keep credentials out of this chat.",
+            "assistant-note"
+        ),
+
+        log
+
+    );
+
+
+    // ======================================================
+    // NEW PLANNER CHAT BUTTON
+    // ======================================================
+
+    const fresh = el(
+
+        "button",
+
+        "New planner chat",
+
+        "btn secondary"
+
+    );
+
+    fresh.type = "button";
+
+
+    // ======================================================
+    // RELOAD DRAFT BUTTON
+    // ======================================================
+
+    const reload = el(
+
+        "button",
+
+        "Reload draft",
+
+        "btn secondary"
+
+    );
+
+    reload.type = "button";
+
+    example.after(fresh, reload);
+
+    discard.textContent = "Discard plan and clear chat";
+
+
+    // ======================================================
+    // DISPLAY STATUS MESSAGE
+    // ======================================================
+
+    function notice(message, error = false) {
+
+        status.textContent = message || "";
 
         status.style.color = error
             ? "#fca5a5"
-            : "#5eead4";
+            : "";
 
     }
 
 
-    // ==================================================
-    // PREVENT DUPLICATE REQUESTS
-    // ==================================================
+    // ======================================================
+    // CHECK WHETHER PLAN CAN BE APPROVED
+    // ======================================================
 
-    function setBusy(value) {
+    function ready() {
 
-        busy = value;
+        return Boolean(
 
-        input.disabled = value;
+            memory?.status === "ready" &&
 
-        generateButton.disabled = value;
+            memory?.plan_id &&
 
-        approveButton.disabled = value;
-
-        discardButton.disabled = value;
-
-        exampleButton.disabled = value;
-
-    }
-
-
-    // ==================================================
-    // GET CSRF TOKEN
-    // ==================================================
-
-    async function getPlannerCsrf() {
-
-        const response = await fetch(
-
-            "/auth/csrf",
-
-            {
-
-                credentials: "same-origin",
-
-                cache: "no-store"
-
-            }
+            Date.parse(memory.expires_at) > Date.now()
 
         );
 
-        if (response.status === 401) {
+    }
 
-            window.location.replace("/login");
 
-            throw new Error(
-                "Please login again."
-            );
+    // ======================================================
+    // ENABLE AND DISABLE CONTROLS
+    // ======================================================
+
+    function controls() {
+
+        const closed = memory?.status === "created";
+
+        const blocked = busy || closed;
+
+
+        // Allow typing again after Gemini responds
+
+        input.disabled = blocked;
+
+
+        // Allow follow-up instructions
+
+        send.disabled = blocked || !memory;
+
+
+        // Change button text dynamically
+
+        if (busy) {
+
+            send.textContent = "Please wait…";
+
+        } else if (memory?.turns?.length) {
+
+            send.textContent = "Send revision";
+
+        } else {
+
+            send.textContent = "Generate plan";
 
         }
 
-        if (!response.ok) {
 
-            throw new Error(
-                "Unable to retrieve security token."
-            );
+        // Change input placeholder dynamically
+
+        if (closed) {
+
+            input.placeholder =
+                "Tournament created. Start a new planner chat.";
+
+        } else if (memory?.turns?.length) {
+
+            input.placeholder =
+                "Enter your next instruction or modify the schedule…";
+
+        } else {
+
+            input.placeholder =
+                "Describe your tournaments or scrims…";
 
         }
 
-        const data = await response.json();
 
-        if (!data.csrf_token) {
+        // Example button
 
-            throw new Error(
-                "Security token is missing."
-            );
+        example.disabled =
 
-        }
+            blocked ||
 
-        return data.csrf_token;
+            !memory ||
+
+            Boolean(memory?.turns?.length);
+
+
+        // New conversation button
+
+        fresh.disabled = busy || !memory;
+
+
+        // Reload button
+
+        reload.disabled = busy;
+
+
+        // Show approval controls only for valid plans
+
+        actions.hidden = !ready();
+
+
+        // Prevent approval while typing an unsent revision
+
+        approve.disabled =
+
+            busy ||
+
+            !ready() ||
+
+            Boolean(input.value.trim());
+
+
+        // Discard button
+
+        discard.disabled = busy || !ready();
 
     }
 
 
-    // ==================================================
-    // BACKEND REQUEST
-    // ==================================================
+    // ======================================================
+    // API REQUEST HANDLER
+    // ======================================================
 
-    async function plannerRequest(
-        url,
+    async function request(
+
+        path,
+
         method,
+
         body = null
+
     ) {
 
-        const token = await getPlannerCsrf();
+        const controller = new AbortController();
+
+
+        // Prevent requests from locking the interface forever
+
+        const timeout = setTimeout(
+
+            () => controller.abort(),
+
+            method === "GET" ? 15000 : 90000
+
+        );
+
 
         const options = {
-
-            method: method,
 
             credentials: "same-origin",
 
             cache: "no-store",
 
+            signal: controller.signal,
+
             headers: {
 
-                "X-CSRF-Token": token
+                Accept: "application/json"
 
             }
 
         };
 
-        if (body !== null) {
 
-            options.headers["Content-Type"] =
-                "application/json";
+        // ==================================================
+        // HANDLE JSON RESPONSE
+        // ==================================================
 
-            options.body = JSON.stringify(body);
+        async function json(url, init) {
 
-        }
+            const response = await fetch(url, init);
 
-        const response = await fetch(
 
-            url,
+            // Handle expired authentication
 
-            options
+            if (
 
-        );
+                response.status === 401 ||
 
-        const data = await response.json().catch(
+                response.redirected
 
-            () => null
+            ) {
 
-        );
+                window.location.replace("/login");
 
-        if (response.status === 401) {
-
-            window.location.replace("/login");
-
-            throw new Error(
-                "Please login again."
-            );
-
-        }
-
-        if (!response.ok) {
-
-            let message =
-                "Unable to process the tournament plan.";
-
-            if (typeof data?.detail === "string") {
-
-                message = data.detail;
-
-            } else if (Array.isArray(data?.detail)) {
-
-                message = data.detail.map(
-
-                    item => item.msg
-
-                ).join(", ");
+                throw new Error(
+                    "Please sign in again."
+                );
 
             }
 
-            if (response.status === 429) {
 
-                message =
-                    "Too many requests. Please wait.";
+            const data = await response.json().catch(
+                () => null
+            );
+
+
+            // Handle backend errors
+
+            if (!response.ok) {
+
+                const detail = data?.detail;
+
+                let message =
+                    `Request failed (${response.status}).`;
+
+
+                if (typeof detail === "string") {
+
+                    message = detail;
+
+                } else if (Array.isArray(detail)) {
+
+                    message = detail.map(
+
+                        item => item.msg
+
+                    ).join(" ");
+
+                } else if (detail?.message) {
+
+                    message = detail.message;
+
+                }
+
+
+                if (response.status === 429) {
+
+                    message =
+                        "Too many requests. Please wait before trying again.";
+
+                }
+
+
+                throw new Error(message);
 
             }
 
-            throw new Error(message);
+
+            if (!data) {
+
+                throw new Error(
+                    "Empty server response."
+                );
+
+            }
+
+
+            return data;
 
         }
 
-        if (!data) {
 
-            throw new Error(
-                "Invalid server response."
+        try {
+
+            // ==============================================
+            // GET CSRF TOKEN FOR WRITE REQUESTS
+            // ==============================================
+
+            if (method !== "GET") {
+
+                const csrfData = await json(
+
+                    "/auth/csrf",
+
+                    options
+
+                );
+
+
+                if (!csrfData?.csrf_token) {
+
+                    throw new Error(
+                        "Missing CSRF token. Please refresh the page."
+                    );
+
+                }
+
+
+                options.headers["X-CSRF-Token"] =
+                    csrfData.csrf_token;
+
+            }
+
+
+            // ==============================================
+            // ADD JSON REQUEST BODY
+            // ==============================================
+
+            if (body !== null) {
+
+                options.headers["Content-Type"] =
+                    "application/json";
+
+                options.body = JSON.stringify(body);
+
+            }
+
+
+            // ==============================================
+            // SEND REQUEST TO FASTAPI
+            // ==============================================
+
+            return await json(
+
+                base + path,
+
+                {
+
+                    ...options,
+
+                    method: method
+
+                }
+
             );
 
+        } finally {
+
+            clearTimeout(timeout);
+
         }
 
-        return data;
-
     }
 
 
-    // ==================================================
-    // CREATE TEXT ELEMENT
-    // ==================================================
+    // ======================================================
+    // RENDER TOURNAMENT PLAN
+    // ======================================================
 
-    function createText(
-        tag,
-        value
-    ) {
-
-        const element = document.createElement(
-            tag
-        );
-
-        element.textContent = value;
-
-        return element;
-
-    }
-
-
-    // ==================================================
-    // RESET PREVIEW
-    // ==================================================
-
-    function resetPlan() {
-
-        currentPlanId = null;
-
-        actions.hidden = true;
-
-        preview.className = "empty";
-
-        preview.replaceChildren();
-
-        preview.textContent = "No plan generated.";
-
-    }
-
-
-    // ==================================================
-    // DISPLAY GENERATED TOURNAMENT PLAN
-    // ==================================================
-
-    function renderPlan(plans) {
+    function renderPlans(plans) {
 
         preview.replaceChildren();
 
@@ -10943,438 +11150,209 @@ function initializeTournamentPlanner() {
 
         let totalSlots = 0;
 
-        let totalMatches = 0;
-
         let totalGroups = 0;
 
+        let totalMatches = 0;
+
+
+        // ==================================================
+        // LOOP THROUGH ALL GENERATED TOURNAMENTS
+        // ==================================================
 
         for (const plan of plans) {
 
             const tournament = plan.tournament;
 
-            const matches =
-                tournament.rounds[0].matches;
-
-            const groups =
-                Math.ceil(tournament.capacity / 12);
-
             totalSlots += tournament.capacity;
 
-            totalGroups += groups;
 
-            totalMatches += matches.length * groups;
-
-        }
+            const card = el("section");
 
 
-        // Summary
+            // Tournament name
 
-        preview.append(
+            card.append(
 
-            createText(
-
-                "h3",
-
-                "Plan summary"
-
-            )
-
-        );
-
-        preview.append(
-
-            createText(
-
-                "p",
-
-                `${plans.length} scrims · ` +
-                `${totalSlots} slots · ` +
-                `${totalGroups} groups · ` +
-                `${totalMatches} matches`
-
-            )
-
-        );
-
-
-        // Individual tournament schedules
-
-        plans.forEach((plan, index) => {
-
-            const tournament = plan.tournament;
-
-            const matches =
-                tournament.rounds[0].matches;
-
-            const groups =
-                Math.ceil(tournament.capacity / 12);
-
-
-            const section =
-                document.createElement("section");
-
-            section.style.marginTop = "24px";
-
-
-            section.append(
-
-                createText(
+                el(
 
                     "h3",
 
-                    `${index + 1}. ${tournament.name}`
+                    tournament.name
 
                 )
 
             );
 
 
-            section.append(
+            // Tournament details
 
-                createText(
+            card.append(
+
+                el(
 
                     "p",
 
                     `${tournament.capacity} squads · ` +
-                    `${groups} groups · ` +
-                    `${matches.length} matches per group`
+
+                    `${plan.interval_minutes} min interval · ` +
+
+                    `Registration ${tournament.registration_status}`
 
                 )
 
             );
 
 
-            section.append(
+            // Tournament rules
 
-                createText(
+            if (tournament.rules) {
 
-                    "p",
+                card.append(
 
-                    `Interval: ${plan.interval_minutes} minutes`
+                    el(
 
-                )
+                        "p",
 
-            );
-
-
-            section.append(
-
-                createText(
-
-                    "p",
-
-                    `Registration: ${tournament.registration_status}`
-
-                )
-
-            );
-
-
-            section.append(
-
-                createText(
-
-                    "p",
-
-                    `Rules: ${tournament.rules}`
-
-                )
-
-            );
-
-
-            const wrapper =
-                document.createElement("div");
-
-            wrapper.className = "table-wrap";
-
-
-            const table =
-                document.createElement("table");
-
-            const thead =
-                document.createElement("thead");
-
-            const header =
-                document.createElement("tr");
-
-
-            for (const label of [
-
-                "Match",
-
-                "Start (IST)",
-
-                "Map"
-
-            ]) {
-
-                const th = createText(
-
-                    "th",
-
-                    label
-
-                );
-
-                th.scope = "col";
-
-                header.append(th);
-
-            }
-
-
-            thead.append(header);
-
-            table.append(thead);
-
-
-            const tbody =
-                document.createElement("tbody");
-
-
-            matches.forEach((match, matchIndex) => {
-
-                const row =
-                    document.createElement("tr");
-
-                row.append(
-
-                    createText(
-
-                        "td",
-
-                        `Match ${matchIndex + 1}`
+                        `Rules: ${tournament.rules}`
 
                     )
 
                 );
 
-                row.append(
+            }
 
-                    createText(
 
-                        "td",
+            // ==============================================
+            // LOOP THROUGH ROUNDS
+            // ==============================================
 
-                        plannerClock.format(
+            for (const round of tournament.rounds) {
 
-                            new Date(match.starts_at)
+                const teamCount =
 
-                        )
+                    round.teams ?? tournament.capacity;
+
+
+                const groupCount = Math.ceil(
+
+                    teamCount / 12
+
+                );
+
+
+                totalGroups += groupCount;
+
+
+                totalMatches +=
+
+                    groupCount * round.matches.length;
+
+
+                card.append(
+
+                    el(
+
+                        "p",
+
+                        `${round.name} · ` +
+
+                        `${groupCount} groups · ` +
+
+                        `${round.matches.length} matches per group`
 
                     )
 
                 );
 
-                row.append(
 
-                    createText(
+                // ==========================================
+                // CREATE MATCH TABLE
+                // ==========================================
 
-                        "td",
+                const wrapper = el(
 
-                        match.map
+                    "div",
 
-                    )
+                    "",
 
-                );
-
-                tbody.append(row);
-
-            });
-
-
-            table.append(tbody);
-
-            wrapper.append(table);
-
-            section.append(wrapper);
-
-            preview.append(section);
-
-        });
-
-    }
-
-
-    // ==================================================
-    // EXAMPLE INSTRUCTION
-    // ==================================================
-
-    exampleButton.addEventListener(
-
-        "click",
-
-        () => {
-
-            resetPlan();
-
-            input.value =
-
-                "Create 3 scrims tomorrow at " +
-                "8 AM, 2 PM and 8 PM. " +
-                "Each scrim should have 12 squads, " +
-                "6 matches, rotating maps and " +
-                "a 30-minute interval.";
-
-            input.focus();
-
-            setStatus("");
-
-        }
-
-    );
-
-
-    // ==================================================
-    // INVALIDATE APPROVAL WHEN INSTRUCTION CHANGES
-    // ==================================================
-
-    input.addEventListener(
-
-        "input",
-
-        () => {
-
-            if (currentPlanId) {
-
-                resetPlan();
-
-                setStatus(
-
-                    "Instructions changed. Generate a new plan."
+                    "table-wrap"
 
                 );
 
-            }
 
-        }
-
-    );
+                const table = el("table");
 
 
-    // ==================================================
-    // GENERATE PLAN
-    // ==================================================
+                const heading = table
 
-    form.addEventListener(
+                    .createTHead()
 
-        "submit",
-
-        async event => {
-
-            event.preventDefault();
-
-            if (busy) {
-
-                return;
-
-            }
-
-            const instruction = input.value.trim();
-
-            if (instruction.length < 5) {
-
-                setStatus(
-
-                    "Enter valid tournament instructions.",
-
-                    true
-
-                );
-
-                return;
-
-            }
+                    .insertRow();
 
 
-            resetPlan();
+                const columns = [
 
-            setBusy(true);
+                    "Match",
 
-            generateButton.textContent =
-                "Generating…";
+                    "Start (IST)",
 
-            preview.textContent =
-                "Gemini is preparing your tournament schedule…";
+                    "Map"
 
-            setStatus(
-
-                "Understanding instructions and checking conflicts…"
-
-            );
+                ];
 
 
-            try {
+                for (const title of columns) {
 
-                const result = await plannerRequest(
+                    const th = el("th", title);
 
-                    apiBase,
+                    th.scope = "col";
 
-                    "POST",
-
-                    {
-
-                        instruction: instruction
-
-                    }
-
-                );
-
-
-                // Ask for more information
-
-                if (result.status === "clarification") {
-
-                    preview.textContent = result.message;
-
-                    setStatus(
-
-                        "More information is required.",
-
-                        true
-
-                    );
-
-                    return;
+                    heading.append(th);
 
                 }
 
 
-                // Scheduling conflicts
-
-                if (result.status === "conflict") {
-
-                    preview.replaceChildren();
-
-                    preview.className = "";
+                const rows = table.createTBody();
 
 
-                    preview.append(
+                // ==========================================
+                // DISPLAY EACH MATCH
+                // ==========================================
 
-                        createText(
+                round.matches.forEach(
 
-                            "h3",
+                    (match, index) => {
 
-                            "Scheduling conflicts"
-
-                        )
-
-                    );
+                        const row = rows.insertRow();
 
 
-                    const list =
-                        document.createElement("ul");
+                        row.append(
 
+                            el(
 
-                    for (const conflict of result.conflicts) {
+                                "td",
 
-                        list.append(
+                                `Match ${index + 1}`
 
-                            createText(
+                            ),
 
-                                "li",
+                            el(
 
-                                conflict
+                                "td",
+
+                                clock.format(
+
+                                    new Date(match.starts_at)
+
+                                )
+
+                            ),
+
+                            el(
+
+                                "td",
+
+                                match.map
 
                             )
 
@@ -11382,288 +11360,730 @@ function initializeTournamentPlanner() {
 
                     }
 
-                    preview.append(list);
+                );
 
 
-                    setStatus(
+                wrapper.append(table);
 
-                        result.message,
+                card.append(wrapper);
+
+            }
+
+
+            preview.append(card);
+
+        }
+
+
+        // ==================================================
+        // PLAN SUMMARY
+        // ==================================================
+
+        preview.prepend(
+
+            el(
+
+                "h3",
+
+                "Plan summary"
+
+            ),
+
+            el(
+
+                "p",
+
+                `${plans.length} scrims · ` +
+
+                `${totalSlots} slots · ` +
+
+                `${totalGroups} groups · ` +
+
+                `${totalMatches} matches`
+
+            )
+
+        );
+
+    }
+
+
+    // ======================================================
+    // DISPLAY SAVED MEMORY AND AI RESPONSE
+    // ======================================================
+
+    function display(data) {
+
+        if (!data?.revision) {
+
+            throw new Error(
+
+                "Planner API did not return a revision. " +
+
+                "Check your updated assistant.py backend."
+
+            );
+
+        }
+
+
+        // Clear previous approval timer
+
+        clearTimeout(timer);
+
+
+        // Store latest server state
+
+        memory = data;
+
+
+        // Clear existing visible conversation
+
+        log.replaceChildren();
+
+
+        // ==================================================
+        // RESTORE CONVERSATION HISTORY
+        // ==================================================
+
+        for (const turn of data.turns ?? []) {
+
+            const mine = turn.role === "admin";
+
+
+            const box = el(
+
+                "div",
+
+                "",
+
+                "assistant-message " +
+
+                (mine ? "user-message" : "ai-message")
+
+            );
+
+
+            box.append(
+
+                el(
+
+                    "strong",
+
+                    mine ? "You" : "ArenaAI"
+
+                ),
+
+                el(
+
+                    "p",
+
+                    turn.text
+
+                )
+
+            );
+
+
+            log.append(box);
+
+        }
+
+
+        // Scroll to the latest message
+
+        log.scrollTop = log.scrollHeight;
+
+
+        // ==================================================
+        // RESET PREVIEW
+        // ==================================================
+
+        preview.className = "empty";
+
+        preview.textContent =
+
+            data.message ||
+
+            "Describe a scrim to begin.";
+
+
+        // ==================================================
+        // DISPLAY GENERATED SCHEDULE
+        // ==================================================
+
+        if (data.plans?.length) {
+
+            renderPlans(data.plans);
+
+        }
+
+
+        // ==================================================
+        // DISPLAY SCHEDULING CONFLICTS
+        // ==================================================
+
+        if (data.conflicts?.length) {
+
+            const list = el("ul");
+
+
+            for (const issue of data.conflicts) {
+
+                list.append(
+
+                    el("li", issue)
+
+                );
+
+            }
+
+
+            preview.prepend(list);
+
+        }
+
+
+        // ==================================================
+        // TOURNAMENT CREATED SUCCESSFULLY
+        // ==================================================
+
+        if (data.status === "created") {
+
+            preview.className = "";
+
+
+            for (const event of data.tournaments ?? []) {
+
+                const link = el(
+
+                    "a",
+
+                    event.name,
+
+                    "btn secondary"
+
+                );
+
+
+                link.href =
+
+                    "/admin-rounds.html?tournament=" +
+
+                    encodeURIComponent(event.id);
+
+
+                link.style.margin = "8px";
+
+
+                preview.append(link);
+
+            }
+
+        }
+
+
+        // ==================================================
+        // DISPLAY RESPONSE MESSAGE
+        // ==================================================
+
+        notice(
+
+            data.message || "",
+
+            ["expired", "conflict"].includes(data.status)
+
+        );
+
+
+        // ==================================================
+        // AUTOMATIC APPROVAL EXPIRY
+        // ==================================================
+
+        if (ready()) {
+
+            const remaining =
+
+                Date.parse(data.expires_at) - Date.now();
+
+
+            timer = setTimeout(
+
+                () => {
+
+                    controls();
+
+                    notice(
+
+                        "Approval expired. " +
+
+                        "Send a revision to refresh the draft.",
 
                         true
 
                     );
 
-                    return;
+                },
 
-                }
+                remaining + 50
 
-
-                // Valid plan
-
-                if (
-
-                    !result.success ||
-
-                    !result.plan_id ||
-
-                    !Array.isArray(result.plans) ||
-
-                    !result.plans.length
-
-                ) {
-
-                    throw new Error(
-
-                        "The AI returned an invalid plan."
-
-                    );
-
-                }
-
-
-                renderPlan(result.plans);
-
-                currentPlanId = result.plan_id;
-
-                actions.hidden = false;
-
-
-                setStatus(
-
-                    "Plan generated. Review before approval."
-
-                );
-
-
-            } catch (error) {
-
-                resetPlan();
-
-                setStatus(
-
-                    error.message,
-
-                    true
-
-                );
-
-            } finally {
-
-                setBusy(false);
-
-                generateButton.textContent =
-                    "Generate plan";
-
-            }
+            );
 
         }
 
-    );
+    }
 
 
-    // ==================================================
-    // APPROVE TOURNAMENT PLAN
-    // ==================================================
+    // ======================================================
+    // EXECUTE PLANNER REQUEST
+    // ======================================================
 
-    approveButton.addEventListener(
+    async function run(
 
-        "click",
+        path,
 
-        async () => {
+        method,
 
-            if (busy || !currentPlanId) {
+        body = null
 
-                return;
+    ) {
 
-            }
+        // Prevent duplicate submissions
+
+        if (busy) {
+            return;
+        }
 
 
-            const confirmed = window.confirm(
+        busy = true;
 
-                "Create all tournaments shown in this plan " +
-                "and open their registrations?"
+        controls();
+
+
+        notice(
+
+            method === "GET"
+
+                ? "Loading saved conversation…"
+
+                : "Processing your instruction…"
+
+        );
+
+
+        try {
+
+            // ==============================================
+            // SEND REQUEST
+            // ==============================================
+
+            const result = await request(
+
+                path,
+
+                method,
+
+                body
 
             );
 
-            if (!confirmed) {
 
-                return;
+            // ==============================================
+            // DISPLAY UPDATED MEMORY
+            // ==============================================
 
-            }
-
-
-            setBusy(true);
-
-            approveButton.textContent =
-                "Creating…";
-
-            setStatus(
-
-                "Creating tournaments, rounds, groups and slots…"
-
-            );
+            display(result);
 
 
-            try {
+            // Clear input only after a successful response
 
-                const result = await plannerRequest(
-
-                    `${apiBase}/${currentPlanId}/approve`,
-
-                    "POST"
-
-                );
-
-
-                if (!result.success) {
-
-                    throw new Error(
-
-                        result.message ||
-                        "Tournament creation failed."
-
-                    );
-
-                }
-
-
-                currentPlanId = null;
-
-                actions.hidden = true;
+            if (method !== "GET") {
 
                 input.value = "";
 
+            }
 
-                preview.replaceChildren();
+        } catch (error) {
 
-                preview.className = "";
+            console.error(
 
+                "Tournament planner error:",
 
-                preview.append(
+                error
 
-                    createText(
-
-                        "h3",
-
-                        "Tournaments created successfully"
-
-                    )
-
-                );
+            );
 
 
-                preview.append(
-
-                    createText(
-
-                        "p",
-
-                        `Tournaments: ${result.total_tournaments}`
-
-                    )
-
-                );
+            clearTimeout(timer);
 
 
-                preview.append(
+            // Prevent approving an outdated draft
 
-                    createText(
-
-                        "p",
-
-                        `Slots: ${result.total_slots}`
-
-                    )
-
-                );
+            memory = null;
 
 
-                preview.append(
+            preview.className = "empty";
 
-                    createText(
+            preview.textContent =
 
-                        "p",
-
-                        `Groups: ${result.total_groups}`
-
-                    )
-
-                );
+                "Reload the saved draft before continuing.";
 
 
-                preview.append(
+            const message =
 
-                    createText(
+                error.name === "AbortError"
 
-                        "p",
+                    ? "Request timed out."
 
-                        `Matches: ${result.total_matches}`
-
-                    )
-
-                );
+                    : error.message;
 
 
-                // Links to created tournaments
+            notice(
 
-                for (const tournament of result.tournaments) {
+                message +
 
-                    const container =
-                        document.createElement("p");
+                " Click Reload draft before retrying.",
 
-                    const link =
-                        document.createElement("a");
+                true
 
-                    link.className = "text-link";
+            );
 
-                    link.href =
+        } finally {
 
-                        "/admin-rounds.html?tournament=" +
+            // ==============================================
+            // IMPORTANT
+            // ALWAYS RELEASE THE INPUT AFTER THE REQUEST
+            // ==============================================
 
-                        encodeURIComponent(tournament.id);
+            busy = false;
 
-                    link.textContent = tournament.name;
+            controls();
 
-                    container.append(link);
 
-                    preview.append(container);
+            if (
+
+                !input.disabled &&
+
+                method !== "GET"
+
+            ) {
+
+                input.focus({
+
+                    preventScroll: true
+
+                });
+
+            }
+
+        }
+
+    }
+
+
+    // ======================================================
+    // INPUT CHANGE HANDLER
+    // ======================================================
+
+    input.addEventListener(
+
+        "input",
+
+        controls
+
+    );
+
+
+    // ======================================================
+    // SUBMIT FIRST PROMPT OR FOLLOW-UP PROMPT
+    // ======================================================
+
+    form.onsubmit = event => {
+
+        event.preventDefault();
+
+
+        if (
+
+            busy ||
+
+            !memory ||
+
+            memory.status === "created"
+
+        ) {
+
+            return;
+
+        }
+
+
+        const instruction = input.value.trim();
+
+
+        if (!instruction) {
+
+            notice(
+
+                "Enter an instruction.",
+
+                true
+
+            );
+
+            return;
+
+        }
+
+
+        // Send the latest revision with every prompt
+
+        return run(
+
+            "",
+
+            "POST",
+
+            {
+
+                instruction: instruction,
+
+                revision: memory.revision
+
+            }
+
+        );
+
+    };
+
+
+    // ======================================================
+    // ENTER TO SEND
+    // SHIFT + ENTER FOR NEW LINE
+    // ======================================================
+
+    input.addEventListener(
+
+        "keydown",
+
+        event => {
+
+            if (
+
+                event.key === "Enter" &&
+
+                !event.shiftKey &&
+
+                !event.isComposing
+
+            ) {
+
+                event.preventDefault();
+
+
+                if (!send.disabled) {
+
+                    form.requestSubmit();
 
                 }
 
+            }
 
-                const manage =
-                    document.createElement("a");
+        }
 
-                manage.className = "btn primary";
-
-                manage.href = "/admin-scrims.html";
-
-                manage.textContent =
-                    "Manage tournaments";
-
-                preview.append(manage);
+    );
 
 
-                setStatus(result.message);
+    // ======================================================
+    // EXAMPLE PROMPT
+    // ======================================================
+
+    example.onclick = () => {
+
+        input.value =
+
+            "Create a scrim tomorrow at 8 PM IST " +
+
+            "for 12 squads with 3 matches " +
+
+            "30 minutes apart on Bermuda, " +
+
+            "Kalahari and Alpine.";
 
 
-            } catch (error) {
+        controls();
 
-                setStatus(
+        input.focus();
 
-                    error.message +
-                    " Check the tournament list before retrying.",
+    };
 
-                    true
+
+    // ======================================================
+    // APPROVE TOURNAMENT PLAN
+    // ======================================================
+
+    approve.onclick = () => {
+
+        if (
+
+            busy ||
+
+            !ready() ||
+
+            input.value.trim()
+
+        ) {
+
+            return;
+
+        }
+
+
+        const confirmed = window.confirm(
+
+            "Create all displayed tournaments " +
+
+            "and open registration?"
+
+        );
+
+
+        if (!confirmed) {
+            return;
+        }
+
+
+        return run(
+
+            `/${memory.plan_id}/approve`,
+
+            "POST",
+
+            {
+
+                revision: memory.revision
+
+            }
+
+        );
+
+    };
+
+
+    // ======================================================
+    // DISCARD CURRENT PLAN
+    // ======================================================
+
+    discard.onclick = () => {
+
+        if (busy || !ready()) {
+            return;
+        }
+
+
+        const confirmed = window.confirm(
+
+            "Discard this draft and clear planner history?"
+
+        );
+
+
+        if (!confirmed) {
+            return;
+        }
+
+
+        return run(
+
+            `/${memory.plan_id}`,
+
+            "DELETE"
+
+        );
+
+    };
+
+
+    // ======================================================
+    // START NEW PLANNER CONVERSATION
+    // ======================================================
+
+    fresh.onclick = () => {
+
+        if (busy || !memory) {
+            return;
+        }
+
+
+        const confirmed = window.confirm(
+
+            "Clear this planner conversation and " +
+
+            "any unapproved draft? " +
+
+            "Created tournaments will remain unchanged."
+
+        );
+
+
+        if (!confirmed) {
+            return;
+        }
+
+
+        return run(
+
+            "/reset",
+
+            "POST",
+
+            {
+
+                revision: memory.revision
+
+            }
+
+        );
+
+    };
+
+
+    // ======================================================
+    // RELOAD SAVED DRAFT
+    // ======================================================
+
+    reload.onclick = () => {
+
+        return run(
+
+            "/current",
+
+            "GET"
+
+        );
+
+    };
+
+
+    // ======================================================
+    // RESTORE MEMORY AFTER BROWSER BACK NAVIGATION
+    // ======================================================
+
+    window.addEventListener(
+
+        "pageshow",
+
+        event => {
+
+            if (event.persisted) {
+
+                run(
+
+                    "/current",
+
+                    "GET"
 
                 );
-
-            } finally {
-
-                setBusy(false);
-
-                approveButton.textContent =
-                    "Approve and create";
 
             }
 
@@ -11672,70 +12092,23 @@ function initializeTournamentPlanner() {
     );
 
 
-    // ==================================================
-    // DISCARD PLAN
-    // ==================================================
+    // ======================================================
+    // INITIALIZE PLANNER AND RESTORE DATABASE MEMORY
+    // ======================================================
 
-    discardButton.addEventListener(
+    return run(
 
-        "click",
+        "/current",
 
-        async () => {
-
-            if (busy || !currentPlanId) {
-
-                return;
-
-            }
-
-            setBusy(true);
-
-            try {
-
-                await plannerRequest(
-
-                    `${apiBase}/${currentPlanId}`,
-
-                    "DELETE"
-
-                );
-
-                resetPlan();
-
-                setStatus(
-
-                    "Plan discarded successfully."
-
-                );
-
-            } catch (error) {
-
-                setStatus(
-
-                    error.message,
-
-                    true
-
-                );
-
-            } finally {
-
-                setBusy(false);
-
-            }
-
-        }
+        "GET"
 
     );
-
-
-    resetPlan();
 
 }
 
 
 // ======================================================
-// INITIALIZE TOURNAMENT PLANNER
+// INITIALIZE TOURNAMENT PLANNER PAGE
 // ======================================================
 
 if (
@@ -11748,4 +12121,222 @@ if (
 
     initializeTournamentPlanner();
 
+}
+
+// ======================================================
+// Squad booking and registration history. Reuses the existing session helpers.
+if (document.body.dataset.role === "player") {
+    const element = (tag, value, classes = "") => {
+        const el = document.createElement(tag);
+        el.textContent = value ?? "—";
+        el.className = classes;
+        return el;
+    };
+    const button = (label, action, classes = "btn secondary") => {
+        const el = element("button", label, classes);
+        el.type = "button";
+        el.addEventListener("click", action);
+        return el;
+    };
+    const slotName = n => "Slot " + String(n).padStart(2, "0");
+    const clearError = () => $("#page-error")?.setAttribute("hidden", "");
+    async function changeBooking(path, method, payload) {
+        const csrf = await getJSON("/auth/csrf");
+        if (!csrf.csrf_token) throw new Error("Sign in again to continue.");
+        const headers = {"X-CSRF-Token": csrf.csrf_token};
+        if (payload) headers["Content-Type"] = "application/json";
+        const res = await fetch(path, {
+            method, credentials: "same-origin", headers,
+            body: payload ? JSON.stringify(payload) : undefined
+        });
+        if (res.status === 401) location.replace("/login");
+        const result = await res.json().catch(() => null);
+        if (!res.ok || !result?.success) {
+            const message = typeof result?.detail === "string" ? result.detail :
+                "Could not verify the change. Check My bookings before retrying.";
+            throw new Error(message);
+        }
+        return result;
+    }
+
+    function startSlotSelection() {
+        const select = $("#booking-team"), grid = $("#slot-grid"), confirm = $("#confirm-booking");
+        const summary = $("#booking-summary"), info = $("#booking-info"), status = $("#booking-status");
+        const params = new URLSearchParams(location.search);
+        const id = Number(params.get("tournament") || params.get("tournament_id") ||
+                          params.get("event_id") || params.get("id"));
+        let event, choice = null, busy = false;
+
+        function render() {
+            const team = select.selectedOptions[0];
+            const mine = event.slots.find(s => s.mine != null && String(s.mine) === team?.value);
+            grid.replaceChildren();
+            for (const s of event.slots) {
+                const own = s.mine != null;
+                const selected = choice === s.number;
+                const state = own ? "mine" : !s.available ?
+                    (s.status === "Disabled" ? "unavailable" : "occupied") :
+                    selected ? "selected" : "available";
+                const el = button("", () => {
+                    choice = s.number;
+                    status.textContent = "";
+                    render();
+                    grid.querySelector('[aria-pressed="true"]')?.focus();
+                }, "slot " + state);
+                el.append(element("strong", slotName(s.number)),
+                          element("small", own ? "Your booking" : selected ? "Selected" : s.status));
+                el.disabled = busy || !team || !!mine || own || !s.available;
+                el.setAttribute("aria-pressed", String(selected));
+                grid.append(el);
+            }
+            confirm.disabled = busy || !team || !!mine || choice === null;
+            select.disabled = busy || !team;
+            summary.className = "empty";
+            summary.textContent = !team ? "Create a squad first." : mine ?
+                "Your squad already booked " + slotName(mine.number) + "." : "Select an available slot.";
+            if (!team || mine || choice === null) return;
+            summary.className = "";
+            summary.replaceChildren();
+            for (const [label, value] of [["Tournament",event.name],["Squad",team.text],
+                ["Slot",slotName(choice)],["Start (IST)",when(event.starts)],["Entry fee","₹" + (event.fee ?? 0)]]) {
+                const line = element("div", "", "booking-detail");
+                line.append(element("span",label),element("strong",value));
+                summary.append(line);
+            }
+        }
+        async function load() {
+            clearError();
+            grid.replaceChildren();
+            confirm.disabled = select.disabled = true;
+            choice = null;
+            if (!Number.isSafeInteger(id) || id <= 0) {
+                info.textContent = "Select a scrim from Browse tournaments first.";
+                return;
+            }
+            const data = await getJSON("/api/v1/player/scrims");
+            event = data.events.find(e => Number(e.id) === id);
+            if (!event) {
+                info.textContent = "This scrim is unavailable or registration has closed.";
+                summary.textContent = "Check My bookings for existing registrations.";
+                return;
+            }
+            info.replaceChildren(element("h3",event.name),element("p",when(event.starts) + " IST"),
+                element("p",event.slots.filter(s=>s.available).length+" of "+event.slots.length+" slots available"));
+            if (event.rules) info.append(element("p",event.rules));
+            const previous = select.value;
+            select.replaceChildren(...data.teams.map(t=>new Option(t.name, String(t.id))));
+            if (data.teams.some(t=>String(t.id) === previous)) select.value = previous;
+            $("#create-team-message").hidden = !!data.teams.length;
+            render();
+        }
+        select.onchange = () => {choice = null; render();};
+        confirm.onclick = async () => {
+            if (busy || confirm.disabled || choice === null) return;
+            busy = true;
+            render();
+            status.textContent = "Booking…";
+            try {
+                const answer = await changeBooking("/api/v1/player/scrims/"+id+"/bookings","POST",
+                    {team_id:Number(select.value),slot:choice});
+                if (!answer.id) throw new Error("Check My bookings before retrying.");
+                location.replace("/player-bookings.html?booked="+encodeURIComponent(answer.id));
+            } catch (error) {
+                busy = false;
+                status.className = "error";
+                status.textContent = error.message;
+                await load().catch(e=>showError(e.message));
+            }
+        };
+        const refresh = () => load().catch(e=>{info.textContent="Could not load this scrim.";showError(e.message);});
+        refresh();
+        window.addEventListener("pageshow",e=>{if(e.persisted) refresh();});
+    }
+
+    function startHistory() {
+        const tbody = $("#my-bookings"), note = $("#history-status"), panel = $("#schedule-panel");
+        const refresh = $("#refresh-bookings");
+        let loading = false;
+        const empty = (body,text) => {
+            body.replaceChildren();
+            const cell = body.insertRow().insertCell();
+            cell.colSpan = 6;
+            cell.className = "empty";
+            cell.textContent = text;
+        };
+        function schedule(b) {
+            $("#schedule-title").textContent = b.tournament_name + " · " + b.team_name;
+            const body = $("#booking-matches");
+            body.replaceChildren();
+            if (!b.matches?.length) empty(body,"No matches assigned yet.");
+            for (const m of b.matches || []) {
+                const row = body.insertRow();
+                for (const v of [m.round,m.group,m.number,when(m.starts_at),m.map,m.status])
+                    row.insertCell().textContent = v ?? "—";
+            }
+            panel.hidden = false;
+            panel.focus();
+        }
+        async function cancel(b) {
+            if (loading || !window.confirm("Cancel " + slotName(b.slot) + " for " +
+                b.team_name + " in " + b.tournament_name + "? Your squad will lose its place.")) return;
+            loading = refresh.disabled = true;
+            note.textContent = "Cancelling…";
+            let failure, notice;
+            try {
+                await changeBooking("/api/v1/me/bookings/"+encodeURIComponent(b.id),"DELETE");
+                notice = "Booking cancelled.";
+            } catch (error) { failure = error.message; }
+            loading = false;
+            await load(notice);
+            if (failure) showError(failure);
+        }
+        async function load(notice = "") {
+            if (loading) return;
+            clearError();
+            loading = refresh.disabled = true;
+            panel.hidden = true;
+            note.textContent = "";
+            empty(tbody,"Loading bookings…");
+            try {
+                const data = await getJSON("/api/v1/me/bookings");
+                const rows = Array.isArray(data) ? data : data.bookings;
+                if (!Array.isArray(rows)) throw new Error("Unexpected booking history response.");
+                const recent = new URLSearchParams(location.search).get("booked");
+                tbody.replaceChildren();
+                if (!rows.length) empty(tbody,"No bookings found for this account.");
+                for (const b of rows) {
+                    const row = tbody.insertRow();
+                    const active = b.status === "confirmed" && !["cancelled","completed"].includes(b.tournament_status);
+                    const state = b.status === "confirmed" && !active ? b.tournament_status : b.status;
+                    for (const v of [b.tournament_name,when(b.starts_at),slotName(b.slot),b.team_name,state])
+                        row.insertCell().textContent = v ?? "—";
+                    const actions = row.insertCell();
+                    if (b.status === "confirmed") actions.append(button("Schedule",()=>schedule(b)));
+                    if (active) {
+                        const link = element("a","Room credentials","btn secondary");
+                        link.href = "/player-credentials.html";
+                        actions.append(link);
+                    }
+                    if (b.can_cancel && active) actions.append(button("Cancel booking",()=>cancel(b)));
+                    if (!actions.childElementCount) actions.textContent = "—";
+                    if (String(b.id) === recent && active) {
+                        row.classList.add("just-booked");
+                        if (!notice) notice = "Booking confirmed for " + b.tournament_name + ".";
+                    }
+                }
+                note.textContent = notice;
+                if (recent) history.replaceState(null,"",location.pathname);
+            } catch (error) {
+                note.textContent = notice;
+                empty(tbody,"Could not load bookings. Use Refresh to retry.");
+                showError(error.message);
+            } finally { loading = refresh.disabled = false; }
+        }
+        refresh.onclick = () => load();
+        load();
+        window.addEventListener("pageshow",e=>{if(e.persisted) load();});
+    }
+
+    if (document.body.dataset.page === "booking" && $("#booking-team")) startSlotSelection();
+    if (document.body.dataset.page === "bookings" && $("#my-bookings")) startHistory();
 }

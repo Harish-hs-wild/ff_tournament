@@ -815,104 +815,127 @@ def save_squad(
 # GET MY BOOKINGS
 # ======================================================
 
+# My bookings. The dashboard also includes teams linked to the current user.
+# Keep historical access limited to the booker once a booking is cancelled.
+_HISTORY = """
+    SELECT b.booking_id AS id, b.tournament_id, t.tournament_name,
+           t.start_at AS starts_at, s.slot_number AS slot, tm.team_name,
+           b.booking_status AS status, t.status AS tournament_status,
+           b.booked_at, b.cancelled_at,
+           (b.booked_by = :uid AND b.booking_status='confirmed'
+            AND t.status='open' AND clock_timestamp() < t.registration_end
+            AND clock_timestamp() < t.start_at AND NOT EXISTS (
+              SELECT 1 FROM arenaai.round_teams rt
+              JOIN arenaai.match_teams mt USING(round_id, group_id, team_id)
+              JOIN arenaai.matches m ON m.match_id=mt.match_id
+              LEFT JOIN arenaai.room_credentials rc ON rc.match_id=m.match_id
+              WHERE rt.booking_id=b.booking_id AND (
+                  rc.is_published OR m.status IN ('ongoing','completed')
+                  OR mt.attendance_status <> 'expected'
+                  OR EXISTS (SELECT 1 FROM arenaai.match_results mr
+                             WHERE mr.match_team_id=mt.match_team_id)
+                  OR EXISTS (SELECT 1 FROM arenaai.disputes d
+                             WHERE d.match_team_id=mt.match_team_id)
+              )
+            )) AS can_cancel,
+           COALESCE((
+             SELECT jsonb_agg(jsonb_build_object(
+                'round', r.round_name, 'group', g.group_name,
+                'number', m.match_number, 'map', m.map_name,
+                'starts_at', m.scheduled_at, 'status', m.status
+             ) ORDER BY m.scheduled_at, m.match_id)
+             FROM arenaai.round_teams rt
+             JOIN arenaai.rounds r ON r.round_id=rt.round_id
+             JOIN arenaai.groups g ON g.group_id=rt.group_id
+             JOIN arenaai.match_teams mt ON mt.round_id=rt.round_id
+               AND mt.team_id=rt.team_id AND mt.group_id=rt.group_id
+             JOIN arenaai.matches m ON m.match_id=mt.match_id
+             WHERE rt.booking_id=b.booking_id AND b.booking_status='confirmed'
+           ), '[]'::jsonb) AS matches
+    FROM arenaai.bookings b
+    JOIN arenaai.tournaments t ON t.tournament_id=b.tournament_id
+    JOIN arenaai.teams tm ON tm.team_id=b.team_id
+    JOIN arenaai.slots s ON s.slot_id=b.slot_id AND s.tournament_id=b.tournament_id
+    WHERE (b.booked_by=:uid OR (
+       b.booking_status='confirmed' AND t.status IN ('open','closed','ongoing')
+       AND (tm.captain_id=:uid OR EXISTS (
+          SELECT 1 FROM arenaai.team_members p
+          WHERE p.team_id=b.team_id AND p.user_id=:uid
+       ))
+    ))
+"""
+
 @router.get("/bookings")
-def get_my_bookings(
-
-    response: Response,
-
-    player=Depends(require_player),
-
-    db: Session = Depends(get_db)
-
-):
-
+def get_my_bookings(response: Response, player=Depends(require_player),
+                    db: Session = Depends(get_db)):
     response.headers["Cache-Control"] = "no-store"
+    rows = db.execute(text(_HISTORY + " ORDER BY b.booked_at DESC, b.booking_id DESC"),
+                      {"uid": player.user_id}).mappings()
+    return [dict(row) for row in rows]
 
+
+@router.delete("/bookings/{booking_id}")
+def cancel_my_booking(booking_id: PositiveInt, request: Request,
+                      csrf_token: str = Header(..., alias="X-CSRF-Token"),
+                      player=Depends(require_player), db: Session = Depends(get_db)):
+    verify_csrf(request, csrf_token)
+    args = {"uid": player.user_id, "bid": booking_id}
     try:
+        # Serialize booking changes with tournament and slot updates.
+        owned = db.scalar(text("""
+            SELECT b.booking_id FROM arenaai.bookings b
+            JOIN arenaai.tournaments t ON t.tournament_id=b.tournament_id
+            JOIN arenaai.slots s ON s.slot_id=b.slot_id
+            WHERE b.booking_id=:bid AND b.booked_by=:uid
+            FOR UPDATE OF t,s,b
+        """), args)
+        if owned is None:
+            raise HTTPException(404, "Booking not found.")
 
-        bookings = db.execute(
+        db.execute(text("""
+            SELECT m.match_id FROM arenaai.round_teams rt
+            JOIN arenaai.match_teams mt USING(round_id,group_id,team_id)
+            JOIN arenaai.matches m ON m.match_id=mt.match_id
+            WHERE rt.booking_id=:bid ORDER BY m.match_id
+            FOR UPDATE OF m,mt,rt
+        """), args).all()
+        row = db.execute(text(_HISTORY + " AND b.booking_id=:bid"), args).mappings().one()
+        if not row["can_cancel"]:
+            raise HTTPException(409, "Cancellation is unavailable. Refresh your bookings or contact the organizer.")
 
-            text("""
-
-                SELECT
-
-                    b.booking_id AS id,
-
-                    b.tournament_id,
-
-                    t.tournament_name,
-
-                    t.start_at AS starts_at,
-
-                    s.slot_number AS slot,
-
-                    tm.team_name,
-
-                    b.booking_status AS status,
-
-                    b.booked_at,
-
-                    FALSE AS can_cancel
-
-                FROM arenaai.bookings b
-
-                JOIN arenaai.tournaments t
-                    ON t.tournament_id = b.tournament_id
-
-                JOIN arenaai.teams tm
-                    ON tm.team_id = b.team_id
-
-                JOIN arenaai.slots s
-                    ON s.slot_id = b.slot_id
-                    AND s.tournament_id = b.tournament_id
-
-                WHERE b.booked_by = :player_id
-
-                ORDER BY b.booked_at DESC
-
-            """),
-
-            {
-
-                "player_id": player.user_id
-
-            }
-
-        ).mappings().all()
-
-
-        return [
-
-            dict(booking)
-
-            for booking in bookings
-
-        ]
-
-
-    except SQLAlchemyError as exc:
-
+        # Release the lobby seats first. Retain the original booking for history.
+        db.execute(text("""
+            DELETE FROM arenaai.match_teams mt USING arenaai.round_teams rt
+            WHERE rt.booking_id=:bid AND mt.round_id=rt.round_id
+              AND mt.group_id=rt.group_id AND mt.team_id=rt.team_id
+        """), args)
+        db.execute(text("DELETE FROM arenaai.round_teams WHERE booking_id=:bid"), args)
+        changed = db.scalar(text("""
+            UPDATE arenaai.bookings b
+            SET booking_status='cancelled', cancelled_at=clock_timestamp()
+            FROM arenaai.tournaments t
+            WHERE t.tournament_id=b.tournament_id AND b.booking_id=:bid
+              AND b.booked_by=:uid AND b.booking_status='confirmed'
+              AND t.status='open' AND clock_timestamp()<t.registration_end
+              AND clock_timestamp()<t.start_at
+            RETURNING b.booking_id
+        """), args)
+        if changed is None:
+            raise HTTPException(409, "The cancellation window has closed.")
+        db.commit()
+        return {"success": True, "id": changed, "message": "Booking cancelled."}
+    except HTTPException:
         db.rollback()
+        raise
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "Linked records prevent cancellation. Contact the organizer.") from exc
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.error("Booking cancellation failed: %s", type(exc).__name__)
+        raise HTTPException(500, "Could not cancel booking. Refresh to check the status.") from exc
 
-        logger.error(
 
-            "Booking history database error: %s",
-
-            type(exc).__name__
-
-        )
-
-        raise HTTPException(
-
-            status_code=500,
-
-            detail="Unable to fetch booking history."
-
-        ) from exc
-
-# ======================================================
-# PLAYER DASHBOARD
-# ======================================================
 
 @router.get("/dashboard")
 def player_dashboard(
@@ -1208,80 +1231,6 @@ def player_dashboard(
             type(exc).__name__
 
         )
-
-        raise HTTPException(
-
-            status_code=500,
-
-            detail="Unable to load player dashboard."
-
-        ) from exc
-
-
-        # ==============================================
-        # ACTIVE BOOKINGS
-        # ==============================================
-
-        active_bookings = result["active_bookings"]
-
-
-        # ==============================================
-        # UPCOMING MATCHES
-        # ==============================================
-
-        upcoming_matches = result["upcoming_matches"]
-
-
-        # ==============================================
-        # OPEN DISPUTES
-        # ==============================================
-
-        open_disputes = result["open_disputes"]
-
-
-        # ==============================================
-        # DASHBOARD STATISTICS
-        # ==============================================
-
-        metrics = {
-
-            "active_bookings": len(active_bookings),
-
-            "upcoming_matches": len(upcoming_matches),
-
-            "open_disputes": open_disputes
-
-        }
-
-
-        # ==============================================
-        # RETURN DASHBOARD RESPONSE
-        # ==============================================
-
-        return {
-
-            "metrics": metrics,
-
-            "upcoming_matches": upcoming_matches,
-
-            "active_bookings": active_bookings
-
-        }
-
-
-    except SQLAlchemyError as exc:
-
-        db.rollback()
-
-
-        logger.error(
-
-            "Player dashboard database error: %s",
-
-            type(exc).__name__
-
-        )
-
 
         raise HTTPException(
 

@@ -13,18 +13,45 @@
 
     <title>AI Assistant | ArenaAI</title>
 
-    <!-- Existing stylesheet -->
+    <!-- Existing global stylesheet -->
 
     <link rel="stylesheet"
           href="/assets/style.css">
 
-    <!-- Existing application JavaScript -->
+    <!-- Updated application JavaScript -->
 
     <script type="module"
-            src="/assets/app.js?v=agentic2"></script>
-
+            src="/assets/app.js?v=memory3"></script>
 
     <style>
+
+        /* ==========================================
+           GENERAL ASSISTANT STYLES
+        ========================================== */
+
+        #page-content {
+            min-width: 0;
+        }
+
+        #page-content .panel {
+            min-width: 0;
+        }
+
+        body[data-page="assistant"] button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        body[data-page="assistant"] textarea {
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+
+        body[data-page="assistant"] textarea:focus {
+            border-color: #14b8a6;
+            outline: 2px solid rgba(20, 184, 166, 0.15);
+            outline-offset: 2px;
+        }
 
         /* ==========================================
            AI ASSISTANT CHAT
@@ -34,25 +61,17 @@
             display: flex;
             flex-direction: column;
             gap: 18px;
-
             min-height: 260px;
             max-height: 550px;
-
             overflow-y: auto;
             overflow-x: hidden;
-
             padding: 20px;
-
             background: rgba(0, 0, 0, 0.14);
-
             border: 1px solid rgba(148, 163, 184, 0.18);
             border-radius: 12px;
-
             margin-bottom: 24px;
-
             scroll-behavior: smooth;
         }
-
 
         /* ==========================================
            CHAT MESSAGES
@@ -61,33 +80,27 @@
         .assistant-message {
             max-width: 90%;
             min-width: 0;
-
             padding: 16px 20px;
-
             border-radius: 12px;
-
             font-size: 14px;
             line-height: 1.7;
-
             overflow-wrap: anywhere;
             box-sizing: border-box;
+            flex-shrink: 0;
         }
 
         .assistant-message strong {
             display: block;
-
             margin-bottom: 8px;
-
             font-size: 14px;
             font-weight: 600;
         }
 
         .assistant-message p {
             margin: 0;
-
             white-space: pre-wrap;
+            overflow-wrap: anywhere;
         }
-
 
         /* ==========================================
            AI MESSAGE
@@ -95,9 +108,7 @@
 
         .ai-message {
             align-self: flex-start;
-
             background: rgba(148, 163, 184, 0.08);
-
             border: 1px solid rgba(148, 163, 184, 0.18);
         }
 
@@ -105,23 +116,19 @@
             color: #5eead4;
         }
 
-
         /* ==========================================
-           USER MESSAGE
+           ADMIN MESSAGE
         ========================================== */
 
         .user-message {
             align-self: flex-end;
-
             background: rgba(20, 184, 166, 0.13);
-
             border: 1px solid rgba(20, 184, 166, 0.28);
         }
 
         .user-message > strong {
             color: #99f6e4;
         }
-
 
         /* ==========================================
            SUGGESTED QUESTIONS
@@ -130,16 +137,13 @@
         .assistant-suggestions {
             display: flex;
             flex-wrap: wrap;
-
             gap: 10px;
-
             margin-top: 16px;
             margin-bottom: 24px;
         }
 
         .assistant-suggestions button {
             font-size: 13px;
-
             transition:
                 background-color 0.2s ease,
                 border-color 0.2s ease;
@@ -149,9 +153,8 @@
             border-color: #14b8a6;
         }
 
-
         /* ==========================================
-           QUESTION INPUT
+           REPORTING ASSISTANT FORM
         ========================================== */
 
         #assistant-form {
@@ -160,37 +163,28 @@
 
         #assistant-form textarea {
             display: block;
-
             width: 100%;
             min-height: 110px;
-
             margin-top: 10px;
-
             padding: 14px;
-
             resize: vertical;
-
-            font-family: inherit;
             font-size: 14px;
-
-            box-sizing: border-box;
+            line-height: 1.6;
         }
 
         #assistant-form .form-actions {
             display: flex;
             align-items: center;
             flex-wrap: wrap;
-
             gap: 12px;
-
             margin-top: 16px;
         }
 
         #assistant-form .form-status {
             font-size: 13px;
             color: #94a3b8;
+            overflow-wrap: anywhere;
         }
-
 
         /* ==========================================
            ASSISTANT RESULTS TABLE
@@ -199,24 +193,19 @@
         .assistant-message .table-wrap {
             width: 100%;
             max-width: 100%;
-
             overflow-x: auto;
-
             margin-top: 16px;
         }
 
         .assistant-message table {
             width: 100%;
-
             font-size: 13px;
-
             border-collapse: collapse;
         }
 
         .assistant-message th,
         .assistant-message td {
             padding: 12px;
-
             text-align: left;
             vertical-align: top;
         }
@@ -225,34 +214,26 @@
             white-space: nowrap;
         }
 
-
         /* ==========================================
            RESPONSE SOURCE
         ========================================== */
 
         .assistant-source {
             display: block;
-
             margin-top: 14px;
-
             font-size: 12px;
-
             color: #94a3b8;
         }
 
-
         /* ==========================================
-           ERROR MESSAGE
+           ERROR MESSAGES
         ========================================== */
 
         .assistant-error {
             color: #fca5a5;
-
             background: rgba(239, 68, 68, 0.08);
-
             border-color: rgba(248, 113, 113, 0.3);
         }
-
 
         /* ==========================================
            ASSISTANT BADGES
@@ -261,67 +242,46 @@
         .assistant-badge {
             display: inline-flex;
             align-items: center;
-
             gap: 6px;
-
             padding: 6px 12px;
-
             border-radius: 20px;
-
             background: rgba(20, 184, 166, 0.1);
-
             border: 1px solid rgba(20, 184, 166, 0.25);
-
             color: #5eead4;
-
             font-size: 12px;
             font-weight: 500;
-
             white-space: nowrap;
         }
 
         .approval-badge {
             background: rgba(245, 158, 11, 0.08);
-
             border-color: rgba(245, 158, 11, 0.25);
-
             color: #fbbf24;
         }
 
         .assistant-note {
             margin-top: 12px;
-
             font-size: 12px;
             line-height: 1.6;
-
             color: #94a3b8;
+            overflow-wrap: anywhere;
         }
 
-
         /* ==========================================
-           DISABLED BUTTONS
+           AGENTIC AI TOURNAMENT PLANNER
         ========================================== */
 
-        body[data-page="assistant"] button:disabled {
-            opacity: 0.55;
-            cursor: not-allowed;
+        #tournament-planner {
+            scroll-margin-top: 90px;
         }
-
-
-        /* ==========================================
-           AI TOURNAMENT PLANNER
-        ========================================== */
 
         .planner-grid {
             display: grid;
-
             grid-template-columns:
                 minmax(0, 1fr)
                 minmax(0, 1fr);
-
-            gap: 20px;
-
             align-items: start;
+            gap: 20px;
         }
 
         .planner-grid > .panel {
@@ -331,49 +291,110 @@
 
         #ai-form {
             width: 100%;
+            min-width: 0;
+        }
+
+        #ai-form label {
+            display: block;
+            margin-top: 16px;
         }
 
         #ai-form textarea {
             display: block;
-
             width: 100%;
-            min-height: 200px;
-
+            min-height: 160px;
             padding: 14px;
-
             margin-top: 12px;
-
             resize: vertical;
-
-            font-family: inherit;
             font-size: 14px;
-
             line-height: 1.7;
+        }
 
-            box-sizing: border-box;
+        #ai-form textarea:disabled {
+            opacity: 0.65;
+            cursor: wait;
         }
 
         #ai-form .form-actions {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-
             gap: 12px;
-
             margin-top: 18px;
         }
 
         #ai-form .form-status {
             display: block;
-
             margin-top: 16px;
-
             font-size: 14px;
             line-height: 1.6;
-
             overflow-wrap: anywhere;
         }
 
+        #ai-form .form-status:empty {
+            margin-top: 0;
+        }
+
+        /* ==========================================
+           PLANNER CONVERSATION MEMORY
+        ========================================== */
+
+        #planner-conversation {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            max-height: 400px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+            padding: 16px;
+            margin-top: 16px;
+            margin-bottom: 20px;
+            background: rgba(0, 0, 0, 0.14);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            border-radius: 12px;
+            box-sizing: border-box;
+            min-width: 0;
+        }
+
+        #planner-conversation:empty {
+            display: none;
+        }
+
+        #planner-conversation .assistant-message {
+            max-width: 95%;
+            font-size: 14px;
+            padding: 14px 16px;
+        }
+
+        #planner-conversation .assistant-message p {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        #planner-conversation .assistant-message strong {
+            margin-bottom: 6px;
+        }
+
+        /* ==========================================
+           SCROLLBAR
+        ========================================== */
+
+        #assistant-chat::-webkit-scrollbar,
+        #planner-conversation::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #assistant-chat::-webkit-scrollbar-track,
+        #planner-conversation::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        #assistant-chat::-webkit-scrollbar-thumb,
+        #planner-conversation::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 10px;
+        }
 
         /* ==========================================
            PROPOSED TOURNAMENT PLAN
@@ -382,7 +403,6 @@
         #ai-plan {
             width: 100%;
             min-width: 0;
-
             overflow-wrap: anywhere;
         }
 
@@ -390,93 +410,71 @@
             display: flex;
             justify-content: center;
             align-items: center;
-
             min-height: 220px;
-
             padding: 24px;
-
             text-align: center;
-
             border: 1px dashed rgba(148, 163, 184, 0.25);
-
             border-radius: 10px;
-
             box-sizing: border-box;
-
             color: #94a3b8;
         }
 
         #ai-plan > h3 {
             margin-top: 0;
             margin-bottom: 12px;
-
             font-size: 17px;
         }
 
         #ai-plan > p {
-            margin: 8px 0;
-
+            margin: 8px 0 18px;
             font-size: 14px;
             line-height: 1.7;
         }
 
         #ai-plan > section {
             padding: 16px;
-
             background: rgba(148, 163, 184, 0.04);
-
             border: 1px solid rgba(148, 163, 184, 0.15);
-
             border-radius: 10px;
-
             min-width: 0;
+            margin-bottom: 16px;
         }
 
         #ai-plan > section h3 {
             margin: 0 0 12px;
-
             font-size: 16px;
         }
 
         #ai-plan > section p {
             margin: 6px 0;
-
             color: #94a3b8;
-
             font-size: 13px;
             line-height: 1.6;
         }
 
         #ai-plan .table-wrap {
             width: 100%;
-
+            max-width: 100%;
             overflow-x: auto;
-
             margin-top: 16px;
         }
 
         #ai-plan table {
             width: 100%;
-
             font-size: 13px;
-
             border-collapse: collapse;
         }
 
         #ai-plan th,
         #ai-plan td {
             padding: 12px;
-
             text-align: left;
-
             white-space: nowrap;
         }
 
         #ai-plan ul {
             padding-left: 20px;
-
             color: #fca5a5;
-
             font-size: 14px;
             line-height: 1.8;
         }
@@ -485,16 +483,19 @@
             margin-bottom: 10px;
         }
 
+        #ai-plan > a {
+            display: inline-flex;
+            margin-top: 12px;
+            margin-right: 8px;
+        }
 
         /* ==========================================
-           PLAN APPROVAL ACTIONS
+           ADMIN APPROVAL CONTROLS
         ========================================== */
 
         #ai-actions {
             margin-top: 22px;
-
             padding-top: 18px;
-
             border-top: 1px solid rgba(148, 163, 184, 0.18);
         }
 
@@ -505,20 +506,19 @@
         #ai-actions .form-actions {
             display: flex;
             flex-wrap: wrap;
-
+            align-items: center;
             gap: 12px;
+            margin-top: 16px;
         }
 
         #discard-plan {
             color: #fca5a5;
-
             border-color: rgba(248, 113, 113, 0.25);
         }
 
         #discard-plan:hover {
             background: rgba(239, 68, 68, 0.1);
         }
-
 
         /* ==========================================
            RESPONSIVE DESIGN
@@ -536,14 +536,12 @@
 
             #assistant-chat {
                 padding: 12px;
-
                 min-height: 220px;
                 max-height: 450px;
             }
 
             .assistant-message {
                 max-width: 100%;
-
                 padding: 14px;
             }
 
@@ -581,11 +579,30 @@
             }
 
             #ai-form textarea {
-                min-height: 160px;
+                min-height: 140px;
             }
 
             #ai-plan > section {
                 padding: 12px;
+            }
+
+            #planner-conversation {
+                max-height: 320px;
+                padding: 12px;
+            }
+
+            #planner-conversation .assistant-message {
+                max-width: 100%;
+            }
+
+            .assistant-badge {
+                font-size: 11px;
+                padding: 5px 10px;
+            }
+
+            #tournament-planner > .panel-head {
+                flex-wrap: wrap;
+                gap: 12px;
             }
 
         }
@@ -594,29 +611,27 @@
 
 </head>
 
-
 <body data-role="admin"
       data-page="assistant">
 
-
     <!-- ==========================================
-         REUSABLE SVG ICON
+         REUSABLE JINJA SVG ICON
     ========================================== -->
 
     {% macro icon(path) %}
 
-    <svg class="icon"
-         aria-hidden="true"
-         viewBox="0 0 24 24"
-         fill="none"
-         stroke="currentColor"
-         stroke-width="1.75"
-         stroke-linecap="round"
-         stroke-linejoin="round">
+        <svg class="icon"
+             aria-hidden="true"
+             viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="1.75"
+             stroke-linecap="round"
+             stroke-linejoin="round">
 
-        <path d="{{ path }}"></path>
+            <path d="{{ path }}"></path>
 
-    </svg>
+        </svg>
 
     {% endmacro %}
 
@@ -626,15 +641,11 @@
     ========================================== -->
 
     <a class="skip" href="#main">
-
         Skip to content
-
     </a>
 
 
-    <!-- ==========================================
-         MOBILE OVERLAY
-    ========================================== -->
+    <!-- Mobile sidebar overlay -->
 
     <div id="overlay" hidden></div>
 
@@ -646,10 +657,7 @@
     <aside id="sidebar"
            aria-label="Workspace navigation">
 
-
-        <!-- ======================================
-             BRAND LOGO
-        ====================================== -->
+        <!-- Brand logo -->
 
         <div class="brand-row">
 
@@ -673,7 +681,6 @@
 
             </a>
 
-
             <button class="icon-btn side-close"
                     id="close-sidebar"
                     type="button"
@@ -693,9 +700,7 @@
         <nav aria-label="Admin navigation">
 
             <div class="workspace">
-
                 Admin workspace
-
             </div>
 
 
@@ -727,9 +732,7 @@
             ================================== -->
 
             <div class="nav-heading">
-
                 Competition
-
             </div>
 
 
@@ -744,7 +747,7 @@
             </a>
 
 
-            <!-- Rounds and Matches -->
+            <!-- Rounds and matches -->
 
             <a href="/admin-rounds.html">
 
@@ -755,7 +758,7 @@
             </a>
 
 
-            <!-- Slot Management -->
+            <!-- Slot management -->
 
             <a href="/admin-slots.html">
 
@@ -766,7 +769,7 @@
             </a>
 
 
-            <!-- Room Management -->
+            <!-- Room management -->
 
             <a href="/admin-rooms.html">
 
@@ -777,7 +780,7 @@
             </a>
 
 
-            <!-- Match Results -->
+            <!-- Match results -->
 
             <a href="/admin-results.html">
 
@@ -815,9 +818,7 @@
             ================================== -->
 
             <div class="nav-heading">
-
                 Management
-
             </div>
 
 
@@ -832,7 +833,7 @@
             </a>
 
 
-            <!-- Create User -->
+            <!-- Create user -->
 
             <a href="/admin-create-user.html">
 
@@ -894,9 +895,8 @@
 
     <div class="shell">
 
-
         <!-- ======================================
-             TOP NAVIGATION BAR
+             TOP NAVIGATION
         ====================================== -->
 
         <header class="topbar">
@@ -913,7 +913,6 @@
                     {{ icon("M3 5q0-1 1-1h16q1 0 1 1v14q0 1-1 1H4q-1 0-1-1zM9 4v16") }}
 
                 </button>
-
 
                 <span class="crumb">
 
@@ -956,7 +955,6 @@
 
         <main id="main">
 
-
             <!-- Page heading -->
 
             <div class="page-head">
@@ -972,14 +970,13 @@
 
                 </div>
 
-
                 <div class="head-actions">
 
                     <button class="btn secondary"
                             id="clear-chat"
                             type="button">
 
-                        Clear chat
+                        Clear report chat
 
                     </button>
 
@@ -1009,9 +1006,7 @@
             <noscript>
 
                 <div class="alert" role="alert">
-
                     Enable JavaScript to use the AI assistant.
-
                 </div>
 
             </noscript>
@@ -1023,9 +1018,8 @@
 
             <div id="page-content">
 
-
                 <!-- ==============================
-                     TOURNAMENT SELECTION
+                     ASSISTANT SETTINGS
                 ============================== -->
 
                 <section class="panel">
@@ -1045,7 +1039,6 @@
 
                     </div>
 
-
                     <div class="filterbar">
 
                         <label for="assistant-tournament">
@@ -1056,9 +1049,7 @@
                                     name="tournament_id">
 
                                 <option value="0">
-
                                     All tournaments
-
                                 </option>
 
                             </select>
@@ -1071,7 +1062,7 @@
 
 
                 <!-- ==============================
-                     AI CHAT PANEL
+                     AI REPORTING ASSISTANT
                 ============================== -->
 
                 <section class="panel">
@@ -1088,11 +1079,8 @@
 
                         </div>
 
-
                         <span class="assistant-badge">
-
                             Read-only access
-
                         </span>
 
                     </div>
@@ -1111,7 +1099,7 @@
 
                             <strong>ArenaAI</strong>
 
-                            <p>Hello! How can I help you manage your tournaments today?</p>
+                            <p>Hello! Ask me about tournament bookings, squad performance, match results, slot availability or disputes.</p>
 
                         </div>
 
@@ -1123,11 +1111,8 @@
                     ========================== -->
 
                     <h3 class="subheading">
-
                         Suggested questions
-
                     </h3>
-
 
                     <div class="assistant-suggestions">
 
@@ -1139,7 +1124,6 @@
 
                         </button>
 
-
                         <button class="btn secondary"
                                 type="button"
                                 data-question="Which tournament has the highest occupancy?">
@@ -1147,7 +1131,6 @@
                             Highest occupancy
 
                         </button>
-
 
                         <button class="btn secondary"
                                 type="button"
@@ -1157,7 +1140,6 @@
 
                         </button>
 
-
                         <button class="btn secondary"
                                 type="button"
                                 data-question="How many disputes are unresolved?">
@@ -1165,7 +1147,6 @@
                             Pending disputes
 
                         </button>
-
 
                         <button class="btn secondary"
                                 type="button"
@@ -1175,7 +1156,6 @@
 
                         </button>
 
-
                         <button class="btn secondary"
                                 type="button"
                                 data-question="Which teams qualified for later rounds?">
@@ -1183,7 +1163,6 @@
                             Qualified squads
 
                         </button>
-
 
                         <button class="btn secondary"
                                 type="button"
@@ -1193,7 +1172,6 @@
 
                         </button>
 
-
                         <button class="btn secondary"
                                 type="button"
                                 data-question="Show tournament rules">
@@ -1201,7 +1179,6 @@
                             Tournament rules
 
                         </button>
-
 
                         <button class="btn secondary"
                                 type="button"
@@ -1222,20 +1199,17 @@
                           method="post">
 
                         <label for="assistant-question">
-
                             Ask ArenaAI
-
                         </label>
 
-
-                        <textarea id="assistant-question"
-                                  name="question"
-                                  rows="4"
-                                  minlength="2"
-                                  maxlength="3000"
-                                  placeholder="Ask a question about your tournaments..."
-                                  required></textarea>
-
+                        <textarea
+                            id="assistant-question"
+                            name="question"
+                            rows="4"
+                            minlength="2"
+                            maxlength="3000"
+                            placeholder="Ask a question about your tournaments..."
+                            required></textarea>
 
                         <div class="form-actions">
 
@@ -1247,7 +1221,6 @@
 
                             </button>
 
-
                             <span class="form-status"
                                   role="status"
                                   aria-live="polite">
@@ -1255,19 +1228,14 @@
 
                         </div>
 
-
                         <p class="assistant-note">
-
                             Press Enter to send or Shift + Enter
                             to start a new line.
-
                         </p>
 
                         <p class="assistant-note">
-
                             Avoid entering passwords, room credentials
                             or personal information.
-
                         </p>
 
                     </form>
@@ -1289,13 +1257,12 @@
                             <h2>AI tournament planner</h2>
 
                             <p>
-                                Generate tournament schedules
-                                using natural language and approve
-                                them before creation.
+                                Generate tournament schedules,
+                                revise previous instructions and
+                                approve tournaments before creation.
                             </p>
 
                         </div>
-
 
                         <span class="assistant-badge approval-badge">
 
@@ -1306,11 +1273,14 @@
                     </div>
 
 
+                    <!-- ==========================
+                         PLANNER GRID
+                    ========================== -->
+
                     <div class="planner-grid">
 
-
                         <!-- ======================
-                             TOURNAMENT INSTRUCTION
+                             CONVERSATIONAL PLANNER
                         ====================== -->
 
                         <section class="panel">
@@ -1322,8 +1292,8 @@
                                     <h2>Tournament instruction</h2>
 
                                     <p>
-                                        Describe your date, time,
-                                        squads, matches and interval.
+                                        Describe your preferred date,
+                                        time, squads, matches and maps.
                                     </p>
 
                                 </div>
@@ -1331,8 +1301,23 @@
                             </div>
 
 
+                            <!-- ==================
+                                 PLANNER FORM
+                            ================== -->
+
                             <form id="ai-form"
                                   method="post">
+
+                                <!--
+                                    The updated initializeTournamentPlanner()
+                                    function dynamically creates:
+
+                                    #planner-conversation
+                                    New planner chat button
+                                    Reload draft button
+
+                                    Do not duplicate these elements.
+                                -->
 
 
                                 <label for="ai-instruction">
@@ -1343,19 +1328,26 @@
                                 </label>
 
 
-                                <textarea id="ai-instruction"
-                                          name="instruction"
-                                          rows="8"
-                                          minlength="5"
-                                          maxlength="3000"
-                                          placeholder="Create 3 scrims tomorrow at 8 AM, 2 PM and 8 PM. Each scrim should have 12 squads, 6 matches, rotating maps and a 30-minute interval."
-                                          required></textarea>
+                                <!--
+                                    No disabled or readonly attribute.
+                                    JavaScript manages the input state.
+                                -->
+
+                                <textarea
+                                    id="ai-instruction"
+                                    name="instruction"
+                                    rows="6"
+                                    minlength="1"
+                                    maxlength="3000"
+                                    placeholder="Create 3 scrims tomorrow at 8 AM, 2 PM and 8 PM. Each scrim should have 12 squads, 6 matches and rotating maps."
+                                    required></textarea>
 
 
-                                <!-- Generate plan actions -->
+                                <!-- ==================
+                                     PLANNER BUTTONS
+                                ================== -->
 
                                 <div class="form-actions">
-
 
                                     <button class="btn primary"
                                             id="generate-plan"
@@ -1365,7 +1357,6 @@
 
                                     </button>
 
-
                                     <button class="btn secondary"
                                             id="example-plan"
                                             type="button">
@@ -1374,11 +1365,12 @@
 
                                     </button>
 
-
                                 </div>
 
 
-                                <!-- Planner status -->
+                                <!-- ==================
+                                     RESPONSE STATUS
+                                ================== -->
 
                                 <div class="form-status"
                                      role="status"
@@ -1386,12 +1378,45 @@
                                 </div>
 
 
-                                <!-- Planner information -->
+                                <!-- ==================
+                                     PLANNER GUIDANCE
+                                ================== -->
 
                                 <p class="assistant-note">
 
-                                    All match schedules use
-                                    Indian Standard Time (IST).
+                                    Press Enter to send your instruction
+                                    or Shift + Enter to start a new line.
+
+                                </p>
+
+                                <p class="assistant-note">
+
+                                    After generating a plan, enter
+                                    another instruction to modify it
+                                    before approving.
+
+                                </p>
+
+                                <p class="assistant-note">
+
+                                    Example — Change only the evening
+                                    scrim to 9 PM and increase its
+                                    capacity to 24 squads.
+
+                                </p>
+
+                                <p class="assistant-note">
+
+                                    Your planner conversation and
+                                    draft are saved for your
+                                    administrator account.
+
+                                </p>
+
+                                <p class="assistant-note">
+
+                                    All match schedules use Indian
+                                    Standard Time (IST).
 
                                 </p>
 
@@ -1405,22 +1430,22 @@
                                 <p class="assistant-note">
 
                                     Each scrim supports up to
-                                    48 squads and 12 matches
-                                    per group.
+                                    48 squads and 12 matches per group.
 
                                 </p>
 
                                 <p class="assistant-note">
 
-                                    Generated plans expire after
-                                    15 minutes.
+                                    Approval expires after 15 minutes.
+                                    You can revise the saved draft
+                                    to request a fresh proposal.
 
                                 </p>
 
                                 <p class="assistant-note">
 
                                     Registration opens immediately
-                                    after approval.
+                                    after successful approval.
 
                                 </p>
 
@@ -1442,9 +1467,9 @@
                                     <h2>Proposed plan</h2>
 
                                     <p>
-                                        Review all generated
-                                        tournaments, match timings
-                                        and maps before approval.
+                                        Review tournaments, squad
+                                        capacity, groups, maps and
+                                        match timings before approval.
                                     </p>
 
                                 </div>
@@ -1453,15 +1478,17 @@
 
 
                             <!--
-                                JavaScript dynamically displays:
+                                JavaScript displays the following
+                                information dynamically.
 
                                 Tournament names
-                                Number of squads
-                                Number of groups
-                                Number of matches
+                                Total slots
+                                Total groups
+                                Total matches
                                 Match timings
-                                Map rotation
+                                Individual maps
                                 Scheduling conflicts
+                                Tournament rules
                                 Approval results
                             -->
 
@@ -1471,18 +1498,25 @@
 
                                 No plan generated.
                                 Enter your tournament instructions
-                                and click Generate plan.
+                                to generate a schedule.
 
                             </div>
 
 
                             <!-- ==================
-                                 APPROVAL ACTIONS
+                                 ADMIN APPROVAL
                             ================== -->
 
                             <div id="ai-actions"
                                  hidden>
 
+                                <p class="assistant-note">
+
+                                    You can continue sending
+                                    instructions to modify this
+                                    schedule before approval.
+
+                                </p>
 
                                 <p class="assistant-note">
 
@@ -1492,9 +1526,15 @@
 
                                 </p>
 
+                                <p class="assistant-note">
+
+                                    Verify the entire schedule before
+                                    approving the proposed plan.
+
+                                </p>
+
 
                                 <div class="form-actions">
-
 
                                     <button class="btn primary"
                                             id="approve-plan"
@@ -1504,15 +1544,13 @@
 
                                     </button>
 
-
                                     <button class="btn secondary"
                                             id="discard-plan"
                                             type="button">
 
-                                        Discard plan
+                                        Discard plan and clear chat
 
                                     </button>
-
 
                                 </div>
 
@@ -1523,7 +1561,6 @@
                     </div>
 
                 </section>
-
 
             </div>
 
@@ -1539,9 +1576,7 @@
             © ArenaAI · Free Fire squad operations
 
             <span>
-
                 All match times in IST (AM/PM)
-
             </span>
 
         </footer>
@@ -1558,7 +1593,6 @@
          aria-live="polite"
          hidden>
     </div>
-
 
 </body>
 

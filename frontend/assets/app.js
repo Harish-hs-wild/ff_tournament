@@ -10597,3 +10597,1155 @@ if (
     });
 
 }
+
+// ======================================================
+// AGENTIC AI TOURNAMENT PLANNER
+// ======================================================
+
+function initializeTournamentPlanner() {
+
+    const form = document.querySelector(
+        "#ai-form"
+    );
+
+    const input = document.querySelector(
+        "#ai-instruction"
+    );
+
+    const preview = document.querySelector(
+        "#ai-plan"
+    );
+
+    const actions = document.querySelector(
+        "#ai-actions"
+    );
+
+    const generateButton = document.querySelector(
+        "#generate-plan"
+    );
+
+    const approveButton = document.querySelector(
+        "#approve-plan"
+    );
+
+    const discardButton = document.querySelector(
+        "#discard-plan"
+    );
+
+    const exampleButton = document.querySelector(
+        "#example-plan"
+    );
+
+    if (
+
+        !form ||
+        !input ||
+        !preview ||
+        !actions ||
+        !generateButton ||
+        !approveButton ||
+        !discardButton ||
+        !exampleButton
+
+    ) {
+
+        console.error(
+            "Tournament planner HTML elements are missing."
+        );
+
+        return;
+
+    }
+
+
+    const status = form.querySelector(
+        ".form-status"
+    );
+
+
+    let currentPlanId = null;
+
+    let busy = false;
+
+
+    const apiBase =
+        "/api/v1/admin/assistant/plans";
+
+
+    // ==================================================
+    // FORMAT MATCH TIME
+    // ==================================================
+
+    const plannerClock = new Intl.DateTimeFormat(
+
+        "en-IN",
+
+        {
+
+            timeZone: "Asia/Kolkata",
+
+            dateStyle: "medium",
+
+            timeStyle: "short",
+
+            hour12: true
+
+        }
+
+    );
+
+
+    // ==================================================
+    // DISPLAY STATUS
+    // ==================================================
+
+    function setStatus(
+        message,
+        error = false
+    ) {
+
+        status.textContent = message;
+
+        status.style.color = error
+            ? "#fca5a5"
+            : "#5eead4";
+
+    }
+
+
+    // ==================================================
+    // PREVENT DUPLICATE REQUESTS
+    // ==================================================
+
+    function setBusy(value) {
+
+        busy = value;
+
+        input.disabled = value;
+
+        generateButton.disabled = value;
+
+        approveButton.disabled = value;
+
+        discardButton.disabled = value;
+
+        exampleButton.disabled = value;
+
+    }
+
+
+    // ==================================================
+    // GET CSRF TOKEN
+    // ==================================================
+
+    async function getPlannerCsrf() {
+
+        const response = await fetch(
+
+            "/auth/csrf",
+
+            {
+
+                credentials: "same-origin",
+
+                cache: "no-store"
+
+            }
+
+        );
+
+        if (response.status === 401) {
+
+            window.location.replace("/login");
+
+            throw new Error(
+                "Please login again."
+            );
+
+        }
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Unable to retrieve security token."
+            );
+
+        }
+
+        const data = await response.json();
+
+        if (!data.csrf_token) {
+
+            throw new Error(
+                "Security token is missing."
+            );
+
+        }
+
+        return data.csrf_token;
+
+    }
+
+
+    // ==================================================
+    // BACKEND REQUEST
+    // ==================================================
+
+    async function plannerRequest(
+        url,
+        method,
+        body = null
+    ) {
+
+        const token = await getPlannerCsrf();
+
+        const options = {
+
+            method: method,
+
+            credentials: "same-origin",
+
+            cache: "no-store",
+
+            headers: {
+
+                "X-CSRF-Token": token
+
+            }
+
+        };
+
+        if (body !== null) {
+
+            options.headers["Content-Type"] =
+                "application/json";
+
+            options.body = JSON.stringify(body);
+
+        }
+
+        const response = await fetch(
+
+            url,
+
+            options
+
+        );
+
+        const data = await response.json().catch(
+
+            () => null
+
+        );
+
+        if (response.status === 401) {
+
+            window.location.replace("/login");
+
+            throw new Error(
+                "Please login again."
+            );
+
+        }
+
+        if (!response.ok) {
+
+            let message =
+                "Unable to process the tournament plan.";
+
+            if (typeof data?.detail === "string") {
+
+                message = data.detail;
+
+            } else if (Array.isArray(data?.detail)) {
+
+                message = data.detail.map(
+
+                    item => item.msg
+
+                ).join(", ");
+
+            }
+
+            if (response.status === 429) {
+
+                message =
+                    "Too many requests. Please wait.";
+
+            }
+
+            throw new Error(message);
+
+        }
+
+        if (!data) {
+
+            throw new Error(
+                "Invalid server response."
+            );
+
+        }
+
+        return data;
+
+    }
+
+
+    // ==================================================
+    // CREATE TEXT ELEMENT
+    // ==================================================
+
+    function createText(
+        tag,
+        value
+    ) {
+
+        const element = document.createElement(
+            tag
+        );
+
+        element.textContent = value;
+
+        return element;
+
+    }
+
+
+    // ==================================================
+    // RESET PREVIEW
+    // ==================================================
+
+    function resetPlan() {
+
+        currentPlanId = null;
+
+        actions.hidden = true;
+
+        preview.className = "empty";
+
+        preview.replaceChildren();
+
+        preview.textContent = "No plan generated.";
+
+    }
+
+
+    // ==================================================
+    // DISPLAY GENERATED TOURNAMENT PLAN
+    // ==================================================
+
+    function renderPlan(plans) {
+
+        preview.replaceChildren();
+
+        preview.className = "";
+
+
+        let totalSlots = 0;
+
+        let totalMatches = 0;
+
+        let totalGroups = 0;
+
+
+        for (const plan of plans) {
+
+            const tournament = plan.tournament;
+
+            const matches =
+                tournament.rounds[0].matches;
+
+            const groups =
+                Math.ceil(tournament.capacity / 12);
+
+            totalSlots += tournament.capacity;
+
+            totalGroups += groups;
+
+            totalMatches += matches.length * groups;
+
+        }
+
+
+        // Summary
+
+        preview.append(
+
+            createText(
+
+                "h3",
+
+                "Plan summary"
+
+            )
+
+        );
+
+        preview.append(
+
+            createText(
+
+                "p",
+
+                `${plans.length} scrims · ` +
+                `${totalSlots} slots · ` +
+                `${totalGroups} groups · ` +
+                `${totalMatches} matches`
+
+            )
+
+        );
+
+
+        // Individual tournament schedules
+
+        plans.forEach((plan, index) => {
+
+            const tournament = plan.tournament;
+
+            const matches =
+                tournament.rounds[0].matches;
+
+            const groups =
+                Math.ceil(tournament.capacity / 12);
+
+
+            const section =
+                document.createElement("section");
+
+            section.style.marginTop = "24px";
+
+
+            section.append(
+
+                createText(
+
+                    "h3",
+
+                    `${index + 1}. ${tournament.name}`
+
+                )
+
+            );
+
+
+            section.append(
+
+                createText(
+
+                    "p",
+
+                    `${tournament.capacity} squads · ` +
+                    `${groups} groups · ` +
+                    `${matches.length} matches per group`
+
+                )
+
+            );
+
+
+            section.append(
+
+                createText(
+
+                    "p",
+
+                    `Interval: ${plan.interval_minutes} minutes`
+
+                )
+
+            );
+
+
+            section.append(
+
+                createText(
+
+                    "p",
+
+                    `Registration: ${tournament.registration_status}`
+
+                )
+
+            );
+
+
+            section.append(
+
+                createText(
+
+                    "p",
+
+                    `Rules: ${tournament.rules}`
+
+                )
+
+            );
+
+
+            const wrapper =
+                document.createElement("div");
+
+            wrapper.className = "table-wrap";
+
+
+            const table =
+                document.createElement("table");
+
+            const thead =
+                document.createElement("thead");
+
+            const header =
+                document.createElement("tr");
+
+
+            for (const label of [
+
+                "Match",
+
+                "Start (IST)",
+
+                "Map"
+
+            ]) {
+
+                const th = createText(
+
+                    "th",
+
+                    label
+
+                );
+
+                th.scope = "col";
+
+                header.append(th);
+
+            }
+
+
+            thead.append(header);
+
+            table.append(thead);
+
+
+            const tbody =
+                document.createElement("tbody");
+
+
+            matches.forEach((match, matchIndex) => {
+
+                const row =
+                    document.createElement("tr");
+
+                row.append(
+
+                    createText(
+
+                        "td",
+
+                        `Match ${matchIndex + 1}`
+
+                    )
+
+                );
+
+                row.append(
+
+                    createText(
+
+                        "td",
+
+                        plannerClock.format(
+
+                            new Date(match.starts_at)
+
+                        )
+
+                    )
+
+                );
+
+                row.append(
+
+                    createText(
+
+                        "td",
+
+                        match.map
+
+                    )
+
+                );
+
+                tbody.append(row);
+
+            });
+
+
+            table.append(tbody);
+
+            wrapper.append(table);
+
+            section.append(wrapper);
+
+            preview.append(section);
+
+        });
+
+    }
+
+
+    // ==================================================
+    // EXAMPLE INSTRUCTION
+    // ==================================================
+
+    exampleButton.addEventListener(
+
+        "click",
+
+        () => {
+
+            resetPlan();
+
+            input.value =
+
+                "Create 3 scrims tomorrow at " +
+                "8 AM, 2 PM and 8 PM. " +
+                "Each scrim should have 12 squads, " +
+                "6 matches, rotating maps and " +
+                "a 30-minute interval.";
+
+            input.focus();
+
+            setStatus("");
+
+        }
+
+    );
+
+
+    // ==================================================
+    // INVALIDATE APPROVAL WHEN INSTRUCTION CHANGES
+    // ==================================================
+
+    input.addEventListener(
+
+        "input",
+
+        () => {
+
+            if (currentPlanId) {
+
+                resetPlan();
+
+                setStatus(
+
+                    "Instructions changed. Generate a new plan."
+
+                );
+
+            }
+
+        }
+
+    );
+
+
+    // ==================================================
+    // GENERATE PLAN
+    // ==================================================
+
+    form.addEventListener(
+
+        "submit",
+
+        async event => {
+
+            event.preventDefault();
+
+            if (busy) {
+
+                return;
+
+            }
+
+            const instruction = input.value.trim();
+
+            if (instruction.length < 5) {
+
+                setStatus(
+
+                    "Enter valid tournament instructions.",
+
+                    true
+
+                );
+
+                return;
+
+            }
+
+
+            resetPlan();
+
+            setBusy(true);
+
+            generateButton.textContent =
+                "Generating…";
+
+            preview.textContent =
+                "Gemini is preparing your tournament schedule…";
+
+            setStatus(
+
+                "Understanding instructions and checking conflicts…"
+
+            );
+
+
+            try {
+
+                const result = await plannerRequest(
+
+                    apiBase,
+
+                    "POST",
+
+                    {
+
+                        instruction: instruction
+
+                    }
+
+                );
+
+
+                // Ask for more information
+
+                if (result.status === "clarification") {
+
+                    preview.textContent = result.message;
+
+                    setStatus(
+
+                        "More information is required.",
+
+                        true
+
+                    );
+
+                    return;
+
+                }
+
+
+                // Scheduling conflicts
+
+                if (result.status === "conflict") {
+
+                    preview.replaceChildren();
+
+                    preview.className = "";
+
+
+                    preview.append(
+
+                        createText(
+
+                            "h3",
+
+                            "Scheduling conflicts"
+
+                        )
+
+                    );
+
+
+                    const list =
+                        document.createElement("ul");
+
+
+                    for (const conflict of result.conflicts) {
+
+                        list.append(
+
+                            createText(
+
+                                "li",
+
+                                conflict
+
+                            )
+
+                        );
+
+                    }
+
+                    preview.append(list);
+
+
+                    setStatus(
+
+                        result.message,
+
+                        true
+
+                    );
+
+                    return;
+
+                }
+
+
+                // Valid plan
+
+                if (
+
+                    !result.success ||
+
+                    !result.plan_id ||
+
+                    !Array.isArray(result.plans) ||
+
+                    !result.plans.length
+
+                ) {
+
+                    throw new Error(
+
+                        "The AI returned an invalid plan."
+
+                    );
+
+                }
+
+
+                renderPlan(result.plans);
+
+                currentPlanId = result.plan_id;
+
+                actions.hidden = false;
+
+
+                setStatus(
+
+                    "Plan generated. Review before approval."
+
+                );
+
+
+            } catch (error) {
+
+                resetPlan();
+
+                setStatus(
+
+                    error.message,
+
+                    true
+
+                );
+
+            } finally {
+
+                setBusy(false);
+
+                generateButton.textContent =
+                    "Generate plan";
+
+            }
+
+        }
+
+    );
+
+
+    // ==================================================
+    // APPROVE TOURNAMENT PLAN
+    // ==================================================
+
+    approveButton.addEventListener(
+
+        "click",
+
+        async () => {
+
+            if (busy || !currentPlanId) {
+
+                return;
+
+            }
+
+
+            const confirmed = window.confirm(
+
+                "Create all tournaments shown in this plan " +
+                "and open their registrations?"
+
+            );
+
+            if (!confirmed) {
+
+                return;
+
+            }
+
+
+            setBusy(true);
+
+            approveButton.textContent =
+                "Creating…";
+
+            setStatus(
+
+                "Creating tournaments, rounds, groups and slots…"
+
+            );
+
+
+            try {
+
+                const result = await plannerRequest(
+
+                    `${apiBase}/${currentPlanId}/approve`,
+
+                    "POST"
+
+                );
+
+
+                if (!result.success) {
+
+                    throw new Error(
+
+                        result.message ||
+                        "Tournament creation failed."
+
+                    );
+
+                }
+
+
+                currentPlanId = null;
+
+                actions.hidden = true;
+
+                input.value = "";
+
+
+                preview.replaceChildren();
+
+                preview.className = "";
+
+
+                preview.append(
+
+                    createText(
+
+                        "h3",
+
+                        "Tournaments created successfully"
+
+                    )
+
+                );
+
+
+                preview.append(
+
+                    createText(
+
+                        "p",
+
+                        `Tournaments: ${result.total_tournaments}`
+
+                    )
+
+                );
+
+
+                preview.append(
+
+                    createText(
+
+                        "p",
+
+                        `Slots: ${result.total_slots}`
+
+                    )
+
+                );
+
+
+                preview.append(
+
+                    createText(
+
+                        "p",
+
+                        `Groups: ${result.total_groups}`
+
+                    )
+
+                );
+
+
+                preview.append(
+
+                    createText(
+
+                        "p",
+
+                        `Matches: ${result.total_matches}`
+
+                    )
+
+                );
+
+
+                // Links to created tournaments
+
+                for (const tournament of result.tournaments) {
+
+                    const container =
+                        document.createElement("p");
+
+                    const link =
+                        document.createElement("a");
+
+                    link.className = "text-link";
+
+                    link.href =
+
+                        "/admin-rounds.html?tournament=" +
+
+                        encodeURIComponent(tournament.id);
+
+                    link.textContent = tournament.name;
+
+                    container.append(link);
+
+                    preview.append(container);
+
+                }
+
+
+                const manage =
+                    document.createElement("a");
+
+                manage.className = "btn primary";
+
+                manage.href = "/admin-scrims.html";
+
+                manage.textContent =
+                    "Manage tournaments";
+
+                preview.append(manage);
+
+
+                setStatus(result.message);
+
+
+            } catch (error) {
+
+                setStatus(
+
+                    error.message +
+                    " Check the tournament list before retrying.",
+
+                    true
+
+                );
+
+            } finally {
+
+                setBusy(false);
+
+                approveButton.textContent =
+                    "Approve and create";
+
+            }
+
+        }
+
+    );
+
+
+    // ==================================================
+    // DISCARD PLAN
+    // ==================================================
+
+    discardButton.addEventListener(
+
+        "click",
+
+        async () => {
+
+            if (busy || !currentPlanId) {
+
+                return;
+
+            }
+
+            setBusy(true);
+
+            try {
+
+                await plannerRequest(
+
+                    `${apiBase}/${currentPlanId}`,
+
+                    "DELETE"
+
+                );
+
+                resetPlan();
+
+                setStatus(
+
+                    "Plan discarded successfully."
+
+                );
+
+            } catch (error) {
+
+                setStatus(
+
+                    error.message,
+
+                    true
+
+                );
+
+            } finally {
+
+                setBusy(false);
+
+            }
+
+        }
+
+    );
+
+
+    resetPlan();
+
+}
+
+
+// ======================================================
+// INITIALIZE TOURNAMENT PLANNER
+// ======================================================
+
+if (
+
+    document.body.dataset.role === "admin" &&
+
+    document.body.dataset.page === "assistant"
+
+) {
+
+    initializeTournamentPlanner();
+
+}

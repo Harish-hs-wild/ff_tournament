@@ -47,7 +47,9 @@ def generate_group_name(index: int):
 def create_tournament(
     db: Session,
     data: TournamentCreate,
-    admin: User
+    admin: User,
+    *,
+    commit: bool = True
 ):
 
     now = datetime.now(timezone.utc)
@@ -225,7 +227,10 @@ def create_tournament(
 
     # Save everything together
 
-    db.commit()
+    db.flush()
+
+    if commit:
+         db.commit()
 
     return {
 

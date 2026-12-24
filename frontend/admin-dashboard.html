@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark">
     <title>Overview | ArenaAI</title>
-    <link rel="stylesheet" href="/assets/style.css">
+    <link rel="stylesheet" href="/assets/arena-ember.css">
     
 </head>
 <body data-role="admin" data-page="dashboard">
@@ -60,7 +60,7 @@
         <main id="main">
             <div class="page-head">
                 <div>
-                    <h1>Overview</h1>
+                    <span class="ember-label">Admin overview</span><h1>HS Solutions</h1>
                     <p>Welcome back, {{ user.full_name }}. Manage your Free Fire tournament operations.</p>
                 </div>
                 <div class="head-actions">
@@ -91,7 +91,7 @@
                                 <tbody id="tournament-list">
                                 {% if upcoming_tournaments is defined and upcoming_tournaments is not none %}
                                     {% for item in upcoming_tournaments %}
-                                    <tr><td>{{ item.tournament_name }}</td><td>{{ item.schedule_ist }}</td><td>{{ item.confirmed_bookings }} / {{ item.max_teams }}</td><td>{{ item.status }}</td></tr>
+                                    <tr><td>{{ item.tournament_name }}</td><td>{{ item.schedule_ist }}</td><td><progress class="ember-bookings" aria-hidden="true" value="{{ item.confirmed_bookings }}" max="{{ item.max_teams }}"></progress>{{ item.confirmed_bookings }} / {{ item.max_teams }}</td><td><span class="ember-state" data-state="{{ item.status }}">{{ item.status }}</span></td></tr>
                                     {% else %}
                                     <tr><td colspan="4" class="empty">No upcoming tournaments.</td></tr>
                                     {% endfor %}
